@@ -1,0 +1,9 @@
+name = "coop-insight"
+main = "worker.ts"
+compatibility_date = "2026-12-28"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "coop-insight"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
