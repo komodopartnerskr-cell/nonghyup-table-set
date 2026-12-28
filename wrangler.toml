@@ -1,9 +1,15 @@
-name = "coop-insight"
+name = "nonghyup-table-set"
 main = "worker.ts"
-compatibility_date = "2026-12-28"
+compatibility_date = "2026-12-01"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "coop-insight"
-database_id = "7513c4c0-99bb-4a4d-ae0e-48a0366ecdcf"
+database_id = "실제-UUID"
 migrations_dir = "migrations"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
