@@ -19,6 +19,7 @@ on:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 360
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,12 +29,35 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Discover FISIS catalogs
+      - name: Step 1 - Discover FISIS catalogs
         env:
           FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
         run: python scripts/discover_fisis.py
 
-      - name: Run FISIS sync
+      - name: Step 2 - Fetch company catalog
+        env:
+          FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
+        run: python scripts/fisis_sync.py --out data/fisis
+
+      - name: Step 3 - Auto-build finance_codes.json (exclude 폐)
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          src = Path("data/fisis/nonghyup_candidates_review.json")
+          if not src.exists():
+              raise SystemExit("nonghyup_candidates_review.json not found")
+          candidates = json.loads(src.read_text(encoding="utf-8"))
+          codes = sorted({
+              c["finance_cd"] for c in candidates
+              if c.get("finance_cd") and "폐" not in (c.get("finance_nm") or "")
+          })
+          out = Path("data/finance_codes.json")
+          out.write_text(json.dumps(codes, ensure_ascii=False, indent=2), encoding="utf-8")
+          print(f"finance_codes.json written: {len(codes)} codes (closed excluded)")
+          PY
+
+      - name: Step 4 - Full FISIS sync (all active coops)
         env:
           FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
           IMPORT_TOKEN: ${{ secrets.IMPORT_TOKEN }}
@@ -41,6 +65,8 @@ jobs:
         run: |
           python scripts/fisis_sync.py \
             --out data/fisis \
+            --finance-codes data/finance_codes.json \
+            --metrics metrics.json \
             --start-annual "${{ inputs.start_annual }}" \
             --end-annual "${{ inputs.end_annual }}" \
             --start-quarter "${{ inputs.start_quarter }}" \
