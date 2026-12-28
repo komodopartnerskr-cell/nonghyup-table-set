@@ -20,25 +20,36 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Discover FISIS catalogs
+        env:
+          FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
+        run: python scripts/discover_fisis.py
 
       - name: Run FISIS sync
         env:
           FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
+          IMPORT_TOKEN: ${{ secrets.IMPORT_TOKEN }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
         run: |
           python scripts/fisis_sync.py \
             --out data/fisis \
-            --start-annual ${{ inputs.start_annual }} \
-            --end-annual ${{ inputs.end_annual }} \
-            --start-quarter ${{ inputs.start_quarter }} \
-            --end-quarter ${{ inputs.end_quarter }}
+            --start-annual "${{ inputs.start_annual }}" \
+            --end-annual "${{ inputs.end_annual }}" \
+            --start-quarter "${{ inputs.start_quarter }}" \
+            --end-quarter "${{ inputs.end_quarter }}"
 
       - name: Upload artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: fisis-data
           path: data/fisis/
+          if-no-files-found: warn
