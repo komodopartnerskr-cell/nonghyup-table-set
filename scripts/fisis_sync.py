@@ -89,7 +89,7 @@ def main():
     args = ap.parse_args()
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
 
-    companies, raw = call("companySearch", {})
+    companies, raw = call("companySearch", {"partDiv": "Q"})
     save(out/"company_search.json", companies)
     (out/"company_search.xml").write_text(raw, encoding="utf-8")
     print(f"[1/4] companySearch rows={len(companies)}")
@@ -107,7 +107,7 @@ def main():
     # Catalog response is retained per selected institution to discover the correct list_no/account_cd.
     catalogs = {}
     for idx, finance_cd in enumerate(finance_codes, 1):
-        rows, xml = call("statisticsListSearch", {"financeCd": finance_cd})
+        rows, xml = call("statisticsListSearch", {"lrgDiv": "Q"})
         catalogs[finance_cd] = rows
         (out/f"statistics_{finance_cd}.xml").write_text(xml, encoding="utf-8")
         print(f"[2/4] statistics {idx}/{len(finance_codes)} {finance_cd}: {len(rows)} tables")
