@@ -13,7 +13,25 @@ def local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 def xml_rows(raw: bytes) -> list[dict]:
-    root = ET.fromstring(raw)
+    # 1) XML 선언에서 인코딩 추출 (예: encoding="euc-kr" 또는 encoding="EUC-KR")
+    enc_match = re.search(rb'encoding=["\']([^"\']+)["\']', raw[:200])
+    if enc_match:
+        encoding = enc_match.group(1).decode("ascii", errors="ignore").strip()
+    else:
+        encoding = "utf-8"
+
+    # 2) 해당 인코딩으로 디코딩 (EUC-KR/CP949 모두 처리)
+    try:
+        text = raw.decode(encoding, errors="replace")
+    except LookupError:
+        text = raw.decode("utf-8", errors="replace")
+
+    # 3) XML 선언 제거 — ElementTree가 인코딩을 다시 해석하지 않도록
+    text = re.sub(r'<\?xml[^>]*\?>', '', text, count=1)
+
+    # 4) UTF-8 문자열로 파싱
+    root = ET.fromstring(text)
+    # ... 이하 기존 코드 그대로 유지
     # FISIS error envelope: surface the original error instead of silently returning no data.
     code = next((e.text for e in root.iter() if local(e.tag).lower() in {"errcd", "errorcode"} and e.text), None)
     msg = next((e.text for e in root.iter() if local(e.tag).lower() in {"errormsg", "errmsg", "message"} and e.text), None)
