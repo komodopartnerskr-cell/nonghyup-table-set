@@ -5,5 +5,5 @@ compatibility_date = "2026-12-28"
 [[d1_databases]]
 binding = "DB"
 database_name = "coop-insight"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "7513c4c0-99bb-4a4d-ae0e-48a0366ecdcf"
 migrations_dir = "migrations"
