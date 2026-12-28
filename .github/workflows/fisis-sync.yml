@@ -1,1 +1,44 @@
+name: FISIS Sync
 
+on:
+  workflow_dispatch:
+    inputs:
+      start_annual:
+        description: '연간 시작 (YYYYMM)'
+        default: '202112'
+      end_annual:
+        description: '연간 종료 (YYYYMM)'
+        default: '202512'
+      start_quarter:
+        description: '분기 시작 (YYYYMM)'
+        default: '202201'
+      end_quarter:
+        description: '분기 종료 (YYYYMM)'
+        default: '202612'
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run FISIS sync
+        env:
+          FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
+        run: |
+          python scripts/fisis_sync.py \
+            --out data/fisis \
+            --start-annual ${{ inputs.start_annual }} \
+            --end-annual ${{ inputs.end_annual }} \
+            --start-quarter ${{ inputs.start_quarter }} \
+            --end-quarter ${{ inputs.end_quarter }}
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fisis-data
+          path: data/fisis/
