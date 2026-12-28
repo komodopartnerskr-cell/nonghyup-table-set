@@ -1,5 +1,7 @@
 # COOP INSIGHT
 
+안녕하세요
+
 전국 지역농협의 경영·재무정보를 조회하고 비교하기 위한 공개 웹 프로젝트입니다.
 
 - Frontend: React + TypeScript + Vite
