@@ -13,22 +13,23 @@ jobs:
       matrix:
         include:
           - { region: "농협(강원)", slug: gangwon }
-          - { region: "농협(경기)", slug: gyeonggi }
-          - { region: "농협(경남)", slug: gyeongnam }
-          - { region: "농협(경북)", slug: gyeongbuk }
-          - { region: "농협(전남)", slug: jeonnam }
-          - { region: "농협(전북)", slug: jeonbuk }
-          - { region: "농협(충남)", slug: chungnam }
-          - { region: "농협(충북)", slug: chungbuk }
-          - { region: "농협(제주)", slug: jeju }
-          - { region: "농협(서울)", slug: seoul }
-          - { region: "농협(부산)", slug: busan }
-          - { region: "농협(대구)", slug: daegu }
-          - { region: "농협(인천)", slug: incheon }
-          - { region: "농협(광주)", slug: gwangju }
-          - { region: "농협(대전)", slug: daejeon }
-          - { region: "농협(울산)", slug: ulsan }
-          - { region: "농협(세종)", slug: sejong }
+          # ↓ 디버그 끝나면 아래 주석 해제
+          # - { region: "농협(경기)", slug: gyeonggi }
+          # - { region: "농협(경남)", slug: gyeongnam }
+          # - { region: "농협(경북)", slug: gyeongbuk }
+          # - { region: "농협(전남)", slug: jeonnam }
+          # - { region: "농협(전북)", slug: jeonbuk }
+          # - { region: "농협(충남)", slug: chungnam }
+          # - { region: "농협(충북)", slug: chungbuk }
+          # - { region: "농협(제주)", slug: jeju }
+          # - { region: "농협(서울)", slug: seoul }
+          # - { region: "농협(부산)", slug: busan }
+          # - { region: "농협(대구)", slug: daegu }
+          # - { region: "농협(인천)", slug: incheon }
+          # - { region: "농협(광주)", slug: gwangju }
+          # - { region: "농협(대전)", slug: daejeon }
+          # - { region: "농협(울산)", slug: ulsan }
+          # - { region: "농협(세종)", slug: sejong }
 
     steps:
       - name: Checkout repository
@@ -43,6 +44,11 @@ jobs:
         env:
           FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
         run: python scripts/fisis_sync.py --out data/fisis
+
+      - name: Debug term values
+        env:
+          FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
+        run: python scripts/debug_term.py
 
       - name: Build finance_codes for region
         run: |
