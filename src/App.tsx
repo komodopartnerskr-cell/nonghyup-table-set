@@ -31,16 +31,16 @@ const CACHE_KEY = "nh_dashboard_cache_v1";
 const CACHE_TTL_MS = 1000 * 60 * 60;
 
 /* Stillwater design.md Palette */
-const SW_INK = "#3B3530";
-const SW_INK_SOFT = "#7C7266";
-const SW_SAND = "#E3D5C2";
-const SW_SAGE = "#9DAF8C";
-const SW_SAGE_DEEP = "#6B7A5A";
-const SW_TERRA = "#BC6C4E";
-const SW_TERRA_DEEP = "#A85B3F";
-const SW_DUSK = "#D8A79C";
+const SW_INK = "#222222";
+const SW_INK_SOFT = "#616161";
+const SW_SAND = "#E0E0E0";
+const SW_SAGE = "#00C400";
+const SW_SAGE_DEEP = "#018600";
+const SW_TERRA = "#EF2B2A";
+const SW_TERRA_DEEP = "#DA120D";
+const SW_DUSK = "#FFF6F2";
 const COMPARE_COLORS = [SW_SAGE_DEEP, SW_TERRA_DEEP, SW_INK];
-const TIER_COLORS = [SW_SAGE_DEEP, SW_SAGE, "#C2CBB6", SW_SAND];
+const TIER_COLORS = [SW_SAGE_DEEP, "#067DFD", "#BDBDBD", SW_SAND];
 
 const UNIT_TO_WON = 1;
 
@@ -127,12 +127,12 @@ const DARK_TOOLTIP_STYLE = {
   background: SW_INK,
   border: "none",
   borderRadius: 6,
-  color: "#FAF7F1",
-  boxShadow: "0 12px 28px -12px rgba(59, 53, 48, 0.28)",
+  color: "#FFFFFF",
+  boxShadow: "0 1px 4px rgba(0, 0, 0, 0.06)",
   fontSize: 12,
 };
 
-const DARK_TOOLTIP_ITEM = { color: "#FAF7F1" };
+const DARK_TOOLTIP_ITEM = { color: "#FFFFFF" };
 const DARK_TOOLTIP_LABEL = { color: SW_SAND, fontWeight: 600, marginBottom: 4 };
 
 export default function App() {
@@ -531,8 +531,8 @@ export default function App() {
                               className={`tile-cell ${region === code ? "active" : ""}`}
                               style={{
                                 gridRow: r, gridColumn: c,
-                                backgroundColor: !item ? "#EDE7DC" : ni < 0 ? "rgba(216, 167, 156, 0.55)" : `rgba(107, 122, 90, ${0.14 + ratio * 0.82})`,
-                                color: !item ? SW_INK_SOFT : ni < 0 ? SW_TERRA_DEEP : isDarkText ? SW_INK : "#FAF7F1",
+                                backgroundColor: !item ? "#F5F5F5" : ni < 0 ? "rgba(239, 43, 42, 0.18)" : `rgba(0, 196, 0, ${0.14 + ratio * 0.65})`,
+                                color: !item ? SW_INK_SOFT : ni < 0 ? SW_TERRA_DEEP : isDarkText ? SW_INK : "#FFFFFF",
                               }}
                               onClick={() => item && setRegion(region === code ? "ALL" : code)}
                               title={item ? `${code} · 순이익 ${fmtKrw(ni)} · ${item.count}개` : code}
@@ -582,7 +582,7 @@ export default function App() {
                           <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} vertical={false} />
                           <XAxis dataKey="name" tick={{ fontSize: 12, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                           <YAxis tickFormatter={(v) => fmtEokAxis(Number(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={56} />
-                          <Tooltip cursor={{ fill: "rgba(107, 122, 90, 0.08)" }} content={({ active, payload }) => {
+                          <Tooltip cursor={{ fill: "rgba(0, 196, 0, 0.08)" }} content={({ active, payload }) => {
                             if (!active || !payload?.length) return null;
                             const d = payload[0].payload;
                             return <div className="chart-tooltip"><div className="chart-tooltip-label">{d.fullLabel}</div><div className="chart-tooltip-row"><span className="chart-tooltip-name">자산 합계</span><span className="chart-tooltip-value">{fmtEokAxis(d.assetsEok)}</span></div><div className="chart-tooltip-row"><span className="chart-tooltip-name">조합 수</span><span className="chart-tooltip-value">{fmtNumber(d.count)}개</span></div></div>;
@@ -602,7 +602,7 @@ export default function App() {
                           <XAxis dataKey="name" tick={{ fontSize: 12, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                           <YAxis tickFormatter={(v) => fmtEokAxis(Number(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={56} />
                           <Tooltip
-                            cursor={{ fill: "rgba(107, 122, 90, 0.08)" }}
+                            cursor={{ fill: "rgba(0, 196, 0, 0.08)" }}
                             formatter={(v: any) => [fmtEokAxis(Number(v)), "금액"]}
                             contentStyle={DARK_TOOLTIP_STYLE}
                             itemStyle={DARK_TOOLTIP_ITEM}
@@ -622,7 +622,7 @@ export default function App() {
                           <XAxis type="number" tickFormatter={(v) => fmtEokAxis(Number(v))} tick={{ fontSize: 10, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                           <YAxis type="category" dataKey="name" width={40} tick={{ fontSize: 12, fill: SW_INK }} axisLine={false} tickLine={false} />
                           <Tooltip
-                            cursor={{ fill: "rgba(107, 122, 90, 0.08)" }}
+                            cursor={{ fill: "rgba(0, 196, 0, 0.08)" }}
                             formatter={(v: any) => [fmtEokAxis(Number(v)), "자산"]}
                             contentStyle={DARK_TOOLTIP_STYLE}
                             itemStyle={DARK_TOOLTIP_ITEM}
@@ -726,7 +726,7 @@ export default function App() {
                                   key={i}
                                   fill={(p.roa ?? 0) < 0 ? SW_TERRA_DEEP : SW_SAGE_DEEP}
                                   fillOpacity={highlighted ? 1 : matched ? 0.72 : 0.08}
-                                  stroke={highlighted ? SW_INK : "#FAF7F1"}
+                                  stroke={highlighted ? SW_INK : "#FFFFFF"}
                                   strokeWidth={highlighted ? 2.5 : 0.8}
                                   style={{ cursor: "pointer" }}
                                 />
@@ -781,7 +781,7 @@ export default function App() {
                                   key={i}
                                   fill={(p.roa ?? 0) < 0 ? SW_TERRA : SW_SAGE_DEEP}
                                   fillOpacity={highlighted ? 1 : matched ? 0.72 : 0.08}
-                                  stroke={highlighted ? SW_INK : "#FAF7F1"}
+                                  stroke={highlighted ? SW_INK : "#FFFFFF"}
                                   strokeWidth={highlighted ? 2.5 : 0.8}
                                   style={{ cursor: "pointer" }}
                                 />
@@ -829,7 +829,7 @@ export default function App() {
                                 key={i}
                                 fill={(p.npl ?? 0) >= 3 || (p.debtRatio ?? 0) >= 1500 ? SW_TERRA_DEEP : SW_SAGE_DEEP}
                                 fillOpacity={highlighted ? 1 : matched ? 0.72 : 0.08}
-                                stroke={highlighted ? SW_INK : "#FAF7F1"}
+                                stroke={highlighted ? SW_INK : "#FFFFFF"}
                                 strokeWidth={highlighted ? 2.5 : 0.8}
                                 style={{ cursor: "pointer" }}
                               />
@@ -1072,7 +1072,7 @@ function SparkKpiCard({
       <div className="spark-chart" onClick={(e) => e.stopPropagation()}>
         <ResponsiveContainer width="100%" height={44}>
           <BarChart data={bars} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
-            <Tooltip cursor={{ fill: "rgba(107, 122, 90, 0.12)" }} content={({ active, payload }) => {
+            <Tooltip cursor={{ fill: "rgba(0, 196, 0, 0.12)" }} content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
               const d = payload[0].payload;
               return <div className="chart-tooltip"><div className="chart-tooltip-label">{d.name}</div><div className="chart-tooltip-value">{d.display}</div></div>;
