@@ -132,6 +132,9 @@ const DARK_TOOLTIP_STYLE = {
   fontSize: 12,
 };
 
+const DARK_TOOLTIP_ITEM = { color: "#FAF7F1" };
+const DARK_TOOLTIP_LABEL = { color: SW_SAND, fontWeight: 600, marginBottom: 4 };
+
 export default function App() {
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -154,6 +157,10 @@ export default function App() {
   const [detail, setDetail] = useState<InstitutionDetailResponse | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+
+  const [scatterQuery, setScatterQuery] = useState("");
+  const [scatterMode, setScatterMode] = useState<"ALL" | "RISK" | "PROFIT" | "MEGA">("ALL");
+  const [scatterLimit, setScatterLimit] = useState<60 | 150 | 350>(150);
 
   async function loadDashboard(force = false) {
     setError(null);
@@ -277,23 +284,38 @@ export default function App() {
     });
   }, [activeRows]);
 
+  const filteredAnalytics = useMemo(() => {
+    let rows = analyticsPoints;
+    if (scatterMode === "RISK") {
+      rows = rows.filter((p) => (p.roa ?? 0) < 0 || (p.npl ?? 0) >= 3 || (p.debtRatio ?? 0) >= 1500);
+    } else if (scatterMode === "PROFIT") {
+      rows = rows.filter((p) => (p.roa ?? 0) >= 0.5);
+    } else if (scatterMode === "MEGA") {
+      rows = rows.filter((p) => p.assetsEok >= 10_000);
+    }
+    return rows;
+  }, [analyticsPoints, scatterMode]);
+
+  const scatterKeyword = scatterQuery.trim();
+  const isScatterMatch = (name: string) => !scatterKeyword || name.includes(scatterKeyword);
+
   const dupontScatter = useMemo(() => {
-    return analyticsPoints
+    return filteredAnalytics
       .filter((p) => p.mult != null && p.mult > 0 && p.mult < 35 && p.roa != null && p.roa > -10 && p.roa < 10)
-      .slice(0, 350);
-  }, [analyticsPoints]);
+      .slice(0, scatterLimit);
+  }, [filteredAnalytics, scatterLimit]);
 
   const sizeProfitScatter = useMemo(() => {
-    return analyticsPoints
-      .filter((p) => p.assetsEok > 0 && p.roa != null && p.roa > -10 && p.roa < 10)
-      .slice(0, 350);
-  }, [analyticsPoints]);
+    return filteredAnalytics
+      .filter((p) => p.assetsEok >= 100 && p.roa != null && p.roa > -10 && p.roa < 10)
+      .slice(0, scatterLimit);
+  }, [filteredAnalytics, scatterLimit]);
 
   const riskMatrixScatter = useMemo(() => {
-    return analyticsPoints
+    return filteredAnalytics
       .filter((p) => p.debtRatio != null && p.debtRatio > 0 && p.debtRatio < 3500 && p.npl != null && p.npl >= 0 && p.npl < 25)
-      .slice(0, 350);
-  }, [analyticsPoints]);
+      .slice(0, scatterLimit);
+  }, [filteredAnalytics, scatterLimit]);
 
   const regionStats = useMemo(() => {
     if (!data) return [];
@@ -579,7 +601,13 @@ export default function App() {
                           <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} vertical={false} />
                           <XAxis dataKey="name" tick={{ fontSize: 12, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                           <YAxis tickFormatter={(v) => fmtEokAxis(Number(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={56} />
-                          <Tooltip cursor={{ fill: "rgba(107, 122, 90, 0.08)" }} formatter={(v: any) => [fmtEokAxis(Number(v)), "금액"]} contentStyle={DARK_TOOLTIP_STYLE} />
+                          <Tooltip
+                            cursor={{ fill: "rgba(107, 122, 90, 0.08)" }}
+                            formatter={(v: any) => [fmtEokAxis(Number(v)), "금액"]}
+                            contentStyle={DARK_TOOLTIP_STYLE}
+                            itemStyle={DARK_TOOLTIP_ITEM}
+                            labelStyle={DARK_TOOLTIP_LABEL}
+                          />
                           <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={44}><Cell fill={SW_INK} /><Cell fill={SW_TERRA_DEEP} /><Cell fill={SW_SAGE_DEEP} /></Bar>
                         </BarChart>
                       </ResponsiveContainer>
@@ -593,7 +621,13 @@ export default function App() {
                         <BarChart data={regionStats.slice(0, 7).map((x) => ({ name: x.name, assetsEok: toEok(x.assets) }))} layout="vertical" margin={{ top: 4, right: 16, left: 4, bottom: 4 }}>
                           <XAxis type="number" tickFormatter={(v) => fmtEokAxis(Number(v))} tick={{ fontSize: 10, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                           <YAxis type="category" dataKey="name" width={40} tick={{ fontSize: 12, fill: SW_INK }} axisLine={false} tickLine={false} />
-                          <Tooltip cursor={{ fill: "rgba(107, 122, 90, 0.08)" }} formatter={(v: any) => [fmtEokAxis(Number(v)), "자산"]} contentStyle={DARK_TOOLTIP_STYLE} />
+                          <Tooltip
+                            cursor={{ fill: "rgba(107, 122, 90, 0.08)" }}
+                            formatter={(v: any) => [fmtEokAxis(Number(v)), "자산"]}
+                            contentStyle={DARK_TOOLTIP_STYLE}
+                            itemStyle={DARK_TOOLTIP_ITEM}
+                            labelStyle={DARK_TOOLTIP_LABEL}
+                          />
                           <Bar dataKey="assetsEok" fill={SW_SAGE_DEEP} radius={[0, 4, 4, 0]} barSize={16} />
                         </BarChart>
                       </ResponsiveContainer>
@@ -603,7 +637,7 @@ export default function App() {
               </div>
             )}
 
-            {/* ── 재무 분석 탭 (듀퐁 분해 + 3대 산점도) ── */}
+            {/* ── 재무 분석 탭 (듀퐁 분해 + 3대 산점도 + 검색 하이라이트/로그 스케일) ── */}
             {tab === "analytics" && summary && (
               <div className="bento-stack fade-up">
                 <section className="panel">
@@ -622,6 +656,38 @@ export default function App() {
                   </div>
                 </section>
 
+                <div className="analytics-toolbar">
+                  <input
+                    className="analytics-search"
+                    type="search"
+                    placeholder="차트 내 농협 검색 하이라이트"
+                    value={scatterQuery}
+                    onChange={(e) => setScatterQuery(e.target.value)}
+                  />
+                  <div className="analytics-chips">
+                    {([["ALL", "전체"], ["RISK", "적자·주의"], ["PROFIT", "고수익 알짜"], ["MEGA", "초대형 (1조+)"]] as const).map(([key, label]) => (
+                      <button
+                        key={key}
+                        className={`quick-chip ${scatterMode === key ? "active" : ""}`}
+                        onClick={() => setScatterMode(key)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="sub-tabs">
+                    {([60, 150, 350] as const).map((n) => (
+                      <button
+                        key={n}
+                        className={`sub-tab ${scatterLimit === n ? "active" : ""}`}
+                        onClick={() => setScatterLimit(n)}
+                      >
+                        {n === 350 ? "최대" : `상위 ${n}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <section className="bento-row-main">
                   <div className="panel">
                     <div className="panel-head">
@@ -630,22 +696,42 @@ export default function App() {
                         <p>우상단(고수익+고레버리지) · 좌상단(본업 알짜) · 점 클릭 시 상세</p>
                       </div>
                     </div>
-                    <div className="chart-box" style={{ height: 300 }}>
-                      <ResponsiveContainer width="100%" height={300}>
+                    <div className="chart-box" style={{ height: 320 }}>
+                      <ResponsiveContainer width="100%" height={320}>
                         <ScatterChart margin={{ top: 12, right: 16, left: 0, bottom: 8 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} />
                           <XAxis type="number" dataKey="mult" name="자기자본승수" unit="배" tick={{ fontSize: 11, fill: SW_INK_SOFT }} />
                           <YAxis type="number" dataKey="roa" name="ROA" unit="%" tick={{ fontSize: 11, fill: SW_INK_SOFT }} width={48} />
-                          <ZAxis type="number" dataKey="eqEok" range={[36, 220]} />
+                          <ZAxis type="number" dataKey="eqEok" range={[40, 200]} />
                           <ReferenceLine y={0} stroke={SW_TERRA_DEEP} strokeDasharray="3 3" />
                           <ReferenceLine x={summary.equityMultiplier} stroke={SW_INK_SOFT} strokeDasharray="3 3" />
                           <Tooltip cursor={{ strokeDasharray: "3 3" }} content={({ active, payload }) => {
                             if (!active || !payload?.length) return null;
                             const d = payload[0].payload;
-                            return <div className="chart-tooltip"><div className="chart-tooltip-label">{d.name} ({d.region})</div><div>승수: {fmtNumber(d.mult, 2)}배</div><div>ROA: {fmtPercent(d.roa, 2)}</div><div>자산: {fmtEokAxis(d.assetsEok)}</div></div>;
+                            return (
+                              <div className="chart-tooltip">
+                                <div className="chart-tooltip-label">{d.name} ({d.region})</div>
+                                <div>승수: {fmtNumber(d.mult, 2)}배</div>
+                                <div>ROA: {fmtPercent(d.roa, 2)}</div>
+                                <div>자산: {fmtEokAxis(d.assetsEok)}</div>
+                              </div>
+                            );
                           }} />
                           <Scatter data={dupontScatter} onClick={(node: any) => node?.cd && openDetail(node.cd)}>
-                            {dupontScatter.map((p, i) => <Cell key={i} fill={(p.roa ?? 0) < 0 ? SW_TERRA_DEEP : SW_SAGE_DEEP} fillOpacity={0.72} style={{ cursor: "pointer" }} />)}
+                            {dupontScatter.map((p, i) => {
+                              const matched = isScatterMatch(p.name);
+                              const highlighted = Boolean(scatterKeyword) && matched;
+                              return (
+                                <Cell
+                                  key={i}
+                                  fill={(p.roa ?? 0) < 0 ? SW_TERRA_DEEP : SW_SAGE_DEEP}
+                                  fillOpacity={highlighted ? 1 : matched ? 0.72 : 0.08}
+                                  stroke={highlighted ? SW_INK : "#FAF7F1"}
+                                  strokeWidth={highlighted ? 2.5 : 0.8}
+                                  style={{ cursor: "pointer" }}
+                                />
+                              );
+                            })}
                           </Scatter>
                         </ScatterChart>
                       </ResponsiveContainer>
@@ -656,23 +742,51 @@ export default function App() {
                     <div className="panel-head">
                       <div>
                         <h2>규모(자산) vs 수익성(ROA)</h2>
-                        <p>덩치 대비 실제 수익 효율 분포 · 점 클릭 시 상세</p>
+                        <p>로그 스케일 적용 · 소형~초대형 겹침 최소화</p>
                       </div>
                     </div>
-                    <div className="chart-box" style={{ height: 300 }}>
-                      <ResponsiveContainer width="100%" height={300}>
+                    <div className="chart-box" style={{ height: 320 }}>
+                      <ResponsiveContainer width="100%" height={320}>
                         <ScatterChart margin={{ top: 12, right: 16, left: 0, bottom: 8 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} />
-                          <XAxis type="number" dataKey="assetsEok" name="총자산" tickFormatter={(v) => fmtEokAxis(Number(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} />
+                          <XAxis
+                            type="number"
+                            dataKey="assetsEok"
+                            name="총자산"
+                            scale="log"
+                            domain={["auto", "auto"]}
+                            tickFormatter={(v) => fmtEokAxis(Number(v))}
+                            tick={{ fontSize: 11, fill: SW_INK_SOFT }}
+                          />
                           <YAxis type="number" dataKey="roa" name="ROA" unit="%" tick={{ fontSize: 11, fill: SW_INK_SOFT }} width={48} />
                           <ReferenceLine y={0} stroke={SW_TERRA_DEEP} strokeDasharray="3 3" />
                           <Tooltip content={({ active, payload }) => {
                             if (!active || !payload?.length) return null;
                             const d = payload[0].payload;
-                            return <div className="chart-tooltip"><div className="chart-tooltip-label">{d.name} ({d.region})</div><div>자산: {fmtEokAxis(d.assetsEok)}</div><div>ROA: {fmtPercent(d.roa, 2)}</div><div>순이익: {fmtEokAxis(d.niEok)}</div></div>;
+                            return (
+                              <div className="chart-tooltip">
+                                <div className="chart-tooltip-label">{d.name} ({d.region})</div>
+                                <div>자산: {fmtEokAxis(d.assetsEok)}</div>
+                                <div>ROA: {fmtPercent(d.roa, 2)}</div>
+                                <div>순이익: {fmtEokAxis(d.niEok)}</div>
+                              </div>
+                            );
                           }} />
                           <Scatter data={sizeProfitScatter} onClick={(node: any) => node?.cd && openDetail(node.cd)}>
-                            {sizeProfitScatter.map((p, i) => <Cell key={i} fill={(p.roa ?? 0) < 0 ? SW_TERRA : SW_SAGE_DEEP} fillOpacity={0.7} style={{ cursor: "pointer" }} />)}
+                            {sizeProfitScatter.map((p, i) => {
+                              const matched = isScatterMatch(p.name);
+                              const highlighted = Boolean(scatterKeyword) && matched;
+                              return (
+                                <Cell
+                                  key={i}
+                                  fill={(p.roa ?? 0) < 0 ? SW_TERRA : SW_SAGE_DEEP}
+                                  fillOpacity={highlighted ? 1 : matched ? 0.72 : 0.08}
+                                  stroke={highlighted ? SW_INK : "#FAF7F1"}
+                                  strokeWidth={highlighted ? 2.5 : 0.8}
+                                  style={{ cursor: "pointer" }}
+                                />
+                              );
+                            })}
                           </Scatter>
                         </ScatterChart>
                       </ResponsiveContainer>
@@ -687,8 +801,8 @@ export default function App() {
                       <p>우상단(부채비율 높음 + NPL 높음)이 집중 관리가 필요한 리스크 구간입니다</p>
                     </div>
                   </div>
-                  <div className="chart-box" style={{ height: 280 }}>
-                    <ResponsiveContainer width="100%" height={280}>
+                  <div className="chart-box" style={{ height: 300 }}>
+                    <ResponsiveContainer width="100%" height={300}>
                       <ScatterChart margin={{ top: 12, right: 20, left: 0, bottom: 8 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} />
                         <XAxis type="number" dataKey="debtRatio" name="부채비율" unit="%" tick={{ fontSize: 11, fill: SW_INK_SOFT }} />
@@ -698,10 +812,29 @@ export default function App() {
                         <Tooltip content={({ active, payload }) => {
                           if (!active || !payload?.length) return null;
                           const d = payload[0].payload;
-                          return <div className="chart-tooltip"><div className="chart-tooltip-label">{d.name} ({d.region})</div><div>부채비율: {fmtPercent(d.debtRatio)}</div><div>NPL: {fmtPercent(d.npl, 2)}</div></div>;
+                          return (
+                            <div className="chart-tooltip">
+                              <div className="chart-tooltip-label">{d.name} ({d.region})</div>
+                              <div>부채비율: {fmtPercent(d.debtRatio)}</div>
+                              <div>NPL: {fmtPercent(d.npl, 2)}</div>
+                            </div>
+                          );
                         }} />
                         <Scatter data={riskMatrixScatter} onClick={(node: any) => node?.cd && openDetail(node.cd)}>
-                          {riskMatrixScatter.map((p, i) => <Cell key={i} fill={(p.npl ?? 0) >= 3 || (p.debtRatio ?? 0) >= 1500 ? SW_TERRA_DEEP : SW_SAGE_DEEP} fillOpacity={0.72} style={{ cursor: "pointer" }} />)}
+                          {riskMatrixScatter.map((p, i) => {
+                            const matched = isScatterMatch(p.name);
+                            const highlighted = Boolean(scatterKeyword) && matched;
+                            return (
+                              <Cell
+                                key={i}
+                                fill={(p.npl ?? 0) >= 3 || (p.debtRatio ?? 0) >= 1500 ? SW_TERRA_DEEP : SW_SAGE_DEEP}
+                                fillOpacity={highlighted ? 1 : matched ? 0.72 : 0.08}
+                                stroke={highlighted ? SW_INK : "#FAF7F1"}
+                                strokeWidth={highlighted ? 2.5 : 0.8}
+                                style={{ cursor: "pointer" }}
+                              />
+                            );
+                          })}
                         </Scatter>
                       </ScatterChart>
                     </ResponsiveContainer>
@@ -1092,7 +1225,7 @@ function DetailContent({
                 <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
                 <Radar name="권역 평균" dataKey="avg" stroke={SW_INK_SOFT} strokeDasharray="3 3" fill="transparent" />
                 <Radar name="해당 조합" dataKey="score" stroke={SW_SAGE_DEEP} fill={SW_SAGE} fillOpacity={0.45} />
-                <Tooltip contentStyle={DARK_TOOLTIP_STYLE} />
+                <Tooltip contentStyle={DARK_TOOLTIP_STYLE} itemStyle={DARK_TOOLTIP_ITEM} labelStyle={DARK_TOOLTIP_LABEL} />
               </RadarChart>
             </ResponsiveContainer>
           </div>
@@ -1116,7 +1249,7 @@ function DetailContent({
                 <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 10, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 10, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={28} />
-                <Tooltip contentStyle={DARK_TOOLTIP_STYLE} formatter={(v: any) => [`${v}개 조합`, "분포"]} />
+                <Tooltip contentStyle={DARK_TOOLTIP_STYLE} itemStyle={DARK_TOOLTIP_ITEM} labelStyle={DARK_TOOLTIP_LABEL} formatter={(v: any) => [`${v}개 조합`, "분포"]} />
                 <Bar dataKey="count" radius={[3, 3, 0, 0]}>
                   {histogram.buckets.map((b, i) => <Cell key={i} fill={b.hasTarget ? SW_TERRA_DEEP : SW_SAND} />)}
                 </Bar>
@@ -1192,7 +1325,7 @@ function DetailContent({
               <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} vertical={false} />
               <XAxis dataKey="name" tick={{ fontSize: 11, fill: SW_INK }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 10, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={44} />
-              <Tooltip contentStyle={DARK_TOOLTIP_STYLE} />
+              <Tooltip contentStyle={DARK_TOOLTIP_STYLE} itemStyle={DARK_TOOLTIP_ITEM} labelStyle={DARK_TOOLTIP_LABEL} />
               <Bar dataKey="현재" fill={SW_SAND} radius={[4, 4, 0, 0]} />
               <Bar dataKey="시뮬레이션" fill={SW_TERRA_DEEP} radius={[4, 4, 0, 0]} />
             </BarChart>
