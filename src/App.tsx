@@ -20,7 +20,7 @@ import {
 } from "./lib";
 
 type SortKey = "assets" | "liabilityRatio" | "netIncome" | "npl" | "ldr" | "name";
-type ViewTab = "overview" | "analytics" | "risk" | "benchmark" | "regional" | "merger" | "directory";
+type ViewTab = "overview" | "analytics" | "risk" | "benchmark" | "merger" | "directory";
 type QuickFilter = "ALL" | "LOSS" | "HIGH_DEBT" | "MEGA" | "HIGH_LDR";
 type KpiKey = "count" | "assets" | "liabRatio" | "netIncome";
 type CompareTab = "compare" | "merger";
@@ -390,39 +390,23 @@ export default function App() {
       percentileScore(peers.map((x) => x.roa).filter((v): v is number => v != null), p.roa),
       percentileScore(peers.map((x) => x.roe).filter((v): v is number => v != null), p.roe),
       percentileScore(peers.map((x) => x.npl).filter((v): v is number => v != null), p.npl, true),
-      percentileScore(peers.map((x) => x.debtRatio).filter((v): v is number => v != null), p.debtRatio, true),
+      percentileScore(peers.map((x) => x.netIncome).filter((v): v is number => v != null), p.netIncome),
     ].filter((v): v is number => v != null);
     return { ...p, tier: assetTier(p.assetsEok), score: scores.length ? Math.round(scores.reduce((a,b)=>a+b,0)/scores.length) : null };
   }).sort((a,b)=>(b.score ?? -1)-(a.score ?? -1)), [analyticsPoints]);
 
   const riskRows = useMemo(() => analyticsPoints.map((p) => {
     const flags: string[] = []; let score = 0;
-    if (p.netIncome != null && p.netIncome < 0) { flags.push("당기순손실"); score += 30; }
-    if (p.roa != null && p.roa < 0) { flags.push("ROA 음수"); score += 20; }
-    if (p.npl != null && p.npl >= 3) { flags.push("NPL 3% 이상"); score += 20; }
-    
-    if (p.ldr != null && p.ldr >= 100) { flags.push("예대율 100% 이상"); score += 15; }
+    if (p.npl != null && p.npl >= 5) { flags.push("NPL 5% 이상 · 고위험"); score += 50; }
+    else if (p.npl != null && p.npl >= 3) { flags.push("NPL 3% 이상 · 주의"); score += 35; }
+    if (p.netIncome != null && p.netIncome < 0) { flags.push("당기순손실"); score += 20; }
+    if (p.roa != null && p.roa < 0) { flags.push("ROA 음수"); score += 15; }
+    if (p.ldr != null && p.ldr >= 100) { flags.push("예대율 100% 이상"); score += 10; }
     return { ...p, score, flags, level: score >= 60 ? "집중" : score >= 30 ? "주의" : "관찰" };
   }).filter((p)=>p.score>0).sort((a,b)=>b.score-a.score || (a.roa ?? 0)-(b.roa ?? 0)), [analyticsPoints]);
 
   const riskUnratedCount = analyticsPoints.filter((p) => p.netIncome == null || p.roa == null || p.npl == null || p.ldr == null).length;
   const riskNoSignalCount = analyticsPoints.filter((p) => p.netIncome != null && p.roa != null && p.npl != null && p.ldr != null && !riskRows.some((r) => r.cd === p.cd)).length;
-
-  const regionalAnalysis = useMemo(() => {
-    if (!data) return [];
-    return regionStats.map((r) => {
-      const rows=data.institutions.filter((x)=>normalizeRegion(x.region_name)===r.name);
-      const average=(key:string)=>{const vals=rows.map((x)=>valueOf(x,key)).filter((v):v is number=>v!=null);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;};
-      const losses=rows.filter((x)=>(valueOf(x,"SQ005:A")??0)<0).length;
-      return {...r,avgRoa:average("SQ008:C"),avgRoe:average("SQ008:D"),avgNpl:average("SQ007:C"),lossCount:losses,lossRate:rows.length?losses/rows.length*100:0};
-    }).sort((a,b)=>b.assets-a.assets);
-  },[data,regionStats]);
-
-  const concentration = useMemo(() => {
-    const total=regionStats.reduce((s,r)=>s+r.assets,0);
-    const top3=[...regionStats].sort((a,b)=>b.assets-a.assets).slice(0,3).reduce((s,r)=>s+r.assets,0);
-    return {top3Share:total?top3/total*100:0,hhi:total?regionStats.reduce((s,r)=>s+Math.pow(r.assets/total*100,2),0):0};
-  },[regionStats]);
 
   const mergerCandidates = useMemo(() => {
     if (!data) return [];
@@ -514,7 +498,7 @@ export default function App() {
     const niArr = peers.map((r) => valueOf(r, "SQ005:A") ?? 0);
     const roaArr = peers.map((r) => valueOf(r, "SQ008:C")).filter((v): v is number => v != null);
     const roeArr = peers.map((r) => valueOf(r, "SQ008:D")).filter((v): v is number => v != null);
-    const debtArr = peers.map((r) => calcLiabilityRatio(r)).filter((v): v is number => v != null);
+
     const nplArr = peers.map((r) => valueOf(r, "SQ007:C")).filter((v): v is number => v != null);
 
     return {
@@ -526,7 +510,7 @@ export default function App() {
         { metric: "자산규모", score: calcScore(assetsArr, valueOf(targetRow, "SQ003:A")), avg: 50 },
         { metric: "수익성(ROA)", score: calcScore(roaArr, valueOf(targetRow, "SQ008:C")), avg: 50 },
         { metric: "자본효율(ROE)", score: calcScore(roeArr, valueOf(targetRow, "SQ008:D")), avg: 50 },
-        { metric: "안정성", score: calcScore(debtArr, calcLiabilityRatio(targetRow), true), avg: 50 },
+        { metric: "순이익 창출력", score: calcScore(niArr, valueOf(targetRow, "SQ005:A")), avg: 50 },
         { metric: "여신건전성", score: calcScore(nplArr, valueOf(targetRow, "SQ007:C"), true), avg: 50 },
       ],
       peers,
@@ -553,7 +537,6 @@ export default function App() {
             <button className={`nav-tab ${tab === "analytics" ? "active" : ""}`} onClick={() => setTab("analytics")}>재무 분석</button>
             <button className={`nav-tab ${tab === "risk" ? "active" : ""}`} onClick={() => setTab("risk")}>건전성·리스크</button>
             <button className={`nav-tab ${tab === "benchmark" ? "active" : ""}`} onClick={() => setTab("benchmark")}>상대평가</button>
-            <button className={`nav-tab ${tab === "regional" ? "active" : ""}`} onClick={() => setTab("regional")}>지역분석</button>
             <button className={`nav-tab ${tab === "merger" ? "active" : ""}`} onClick={() => setTab("merger")}>합병 후보</button>
             <button className={`nav-tab ${tab === "directory" ? "active" : ""}`} onClick={() => setTab("directory")}>농협 목록</button>
           </nav>
@@ -959,8 +942,8 @@ export default function App() {
 
             {tab === "risk" && summary && (
               <div className="bento-stack fade-up">
-                <section className="insight-heading risk-heading"><div><span className="eyebrow-dark">RISK INTELLIGENCE / EARLY WARNING</span><h2>주의 신호를 먼저 발견합니다</h2><p>손익·수익성·여신건전성·유동성 지표를 조합한 탐색용 조기경보입니다.</p></div><div className="insight-heading-meta"><span className="risk-pulse" /> {fmtNumber(riskRows.length)}개 조합 신호 감지</div></section>
-                <div className="risk-disclaimer">화면 내 선별 기준: 적자, ROA 0% 미만, NPL 3% 이상, 예대율 100% 이상. 부채비율은 위험점수 산정에서 제외합니다. 법정 경영실태평가·감독규정 기준이나 부실 예측모형을 의미하지 않습니다.</div>
+                <section className="insight-heading risk-heading"><div><span className="eyebrow-dark">RISK INTELLIGENCE / EARLY WARNING</span><h2>주의 신호를 먼저 발견합니다</h2><p>고정이하여신비율(NPL)을 핵심으로 손익·수익성·유동성을 함께 보는 탐색용 조기경보입니다.</p></div><div className="insight-heading-meta"><span className="risk-pulse" /> {fmtNumber(riskRows.length)}개 조합 신호 감지</div></section>
+                <div className="risk-disclaimer">화면 내 선별 기준: NPL 3~5%는 35점, NPL 5% 이상은 50점으로 반영하며 적자 20점, ROA 음수 15점, 예대율 100% 이상 10점을 더합니다. NPL을 가장 큰 비중으로 평가합니다. 법정 경영실태평가·감독규정 기준이나 부실 예측모형을 의미하지 않습니다.</div>
                 <section className="risk-score-grid">
                   <div className="risk-score-card high"><span>집중 관리</span><strong>{fmtNumber(riskRows.filter((r)=>r.score>=60).length)}개</strong><small>경보 점수 60점 이상</small></div>
                   <div className="risk-score-card medium"><span>주의 관찰</span><strong>{fmtNumber(riskRows.filter((r)=>r.score>=30&&r.score<60).length)}개</strong><small>경보 점수 30~59점</small></div>
@@ -1023,7 +1006,7 @@ export default function App() {
             {tab === "benchmark" && (
               <div className="bento-stack fade-up">
                 <section className="insight-heading"><div><span className="eyebrow-dark">PEER BENCHMARK / SIZE ADJUSTED</span><h2>비슷한 규모의 조합과 비교합니다</h2><p>자산 규모 구간이 같은 조합을 비교집단으로 삼아 수익성과 건전성의 상대 위치를 계산합니다.</p></div><div className="insight-heading-meta">{fmtNumber(benchmarkRows.length)}개 평가 대상</div></section>
-                <div className="risk-disclaimer">종합점수는 ROA·ROE·NPL·부채비율의 비교집단 내 백분위 평균입니다. 공식 경영평가 등급이 아니며 결측 지표는 계산에서 제외합니다. 규모 구간: 소형 2천억 미만 / 중형 2천억~5천억 / 대형 5천억~1조 / 초대형 1조 이상.</div>
+                <div className="risk-disclaimer">종합점수는 ROA·ROE·NPL·당기순이익의 비교집단 내 백분위 평균입니다. 순이익은 동일 자산규모 구간 안에서 비교합니다. 공식 경영평가 등급이 아니며 결측 지표는 계산에서 제외합니다. 규모 구간: 소형 2천억 미만 / 중형 2천억~5천억 / 대형 5천억~1조 / 초대형 1조 이상.</div>
                 <section className="insight-kpi-grid">
                   <div className="insight-kpi"><span>평가 대상</span><strong>{fmtNumber(benchmarkRows.filter((r)=>r.score!=null).length)}개</strong><small>4개 지표 중 1개 이상 확보</small></div>
                   <div className="insight-kpi"><span>상위 10%</span><strong>{fmtNumber(benchmarkRows.filter((r)=>(r.score??0)>=90).length)}개</strong><small>규모 구간 내 상대점수</small></div>
@@ -1031,29 +1014,9 @@ export default function App() {
                   <div className="insight-kpi"><span>비교 규모 구간</span><strong>4개</strong><small>자산총계 기준</small></div>
                 </section>
                 <section className="panel"><div className="panel-head"><div><h2>전국 상대평가 순위</h2><p>행을 선택하면 해당 조합의 상세 재무정보를 확인합니다.</p></div></div>
-                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>순위</th><th>조합</th><th>권역</th><th>규모</th><th>종합점수</th><th>ROA</th><th>ROE</th><th>NPL</th><th>부채비율</th></tr></thead><tbody>
-                    {benchmarkRows.slice(0,100).map((r,i)=><tr key={r.cd} onClick={()=>openDetail(r.cd)}><td>{i+1}</td><td><strong>{r.name}</strong></td><td>{r.region}</td><td>{r.tier}</td><td><span className="benchmark-score">{r.score==null?"평가불가":r.score+"점"}</span></td><td>{fmtPercent(r.roa,2)}</td><td>{fmtPercent(r.roe,2)}</td><td>{fmtPercent(r.npl,2)}</td><td>{fmtPercent(r.debtRatio)}</td></tr>)}
+                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>순위</th><th>조합</th><th>권역</th><th>규모</th><th>종합점수</th><th>ROA</th><th>ROE</th><th>NPL</th><th>당기순이익</th></tr></thead><tbody>
+                    {benchmarkRows.slice(0,100).map((r,i)=><tr key={r.cd} onClick={()=>openDetail(r.cd)}><td>{i+1}</td><td><strong>{r.name}</strong></td><td>{r.region}</td><td>{r.tier}</td><td><span className="benchmark-score">{r.score==null?"평가불가":r.score+"점"}</span></td><td>{fmtPercent(r.roa,2)}</td><td>{fmtPercent(r.roe,2)}</td><td>{fmtPercent(r.npl,2)}</td><td>{fmtKrw(r.netIncome)}</td></tr>)}
                   </tbody></table></div>
-                </section>
-              </div>
-            )}
-
-            {tab === "regional" && (
-              <div className="bento-stack fade-up">
-                <section className="insight-heading"><div><span className="eyebrow-dark">REGIONAL STRUCTURE / CONCENTRATION</span><h2>지역별 금융 기반의 격차를 봅니다</h2><p>권역별 자산 집중도와 수익성·건전성 지표를 함께 비교합니다.</p></div><div className="insight-heading-meta">시·도 단위</div></section>
-                <section className="insight-kpi-grid">
-                  <div className="insight-kpi"><span>상위 3개 권역 자산 비중</span><strong>{fmtPercent(concentration.top3Share,1)}</strong><small>전국 자산 합계 대비</small></div>
-                  <div className="insight-kpi"><span>권역 자산 집중도(HHI)</span><strong>{fmtNumber(concentration.hhi,0)}</strong><small>시·도 자산 점유율 제곱합</small></div>
-                  <div className="insight-kpi"><span>적자 조합</span><strong>{fmtNumber(regionalAnalysis.reduce((s,r)=>s+r.lossCount,0))}개</strong><small>전국 합계</small></div>
-                  <div className="insight-kpi"><span>권역 수</span><strong>{fmtNumber(regionalAnalysis.length)}개</strong><small>재무 데이터가 확인된 지역</small></div>
-                </section>
-                <section className="panel"><div className="panel-head"><div><h2>권역별 재무 체력 비교</h2><p>순이익 합계와 조합 평균 지표를 함께 확인합니다.</p></div></div>
-                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>권역</th><th>조합 수</th><th>자산 합계</th><th>순이익 합계</th><th>평균 ROA</th><th>평균 ROE</th><th>평균 NPL</th><th>적자 비중</th></tr></thead><tbody>
-                    {regionalAnalysis.map((r)=><tr key={r.name}><td><strong>{r.name}</strong></td><td>{fmtNumber(r.count)}개</td><td>{fmtKrw(r.assets)}</td><td className={r.netIncome<0?"negative-text":""}>{fmtKrw(r.netIncome)}</td><td>{fmtPercent(r.avgRoa,2)}</td><td>{fmtPercent(r.avgRoe,2)}</td><td>{fmtPercent(r.avgNpl,2)}</td><td><span className={r.lossRate>=30?"risk-level high":r.lossRate>=15?"risk-level medium":"risk-level low"}>{fmtPercent(r.lossRate,1)} ({r.lossCount}개)</span></td></tr>)}
-                  </tbody></table></div>
-                </section>
-                <section className="panel"><div className="panel-head"><div><h2>자산 규모 상위 권역</h2><p>권역 선택 시 전국 현황 화면이 해당 권역으로 필터링됩니다.</p></div></div>
-                  <div className="regional-bar-list">{[...regionalAnalysis].sort((a,b)=>b.assets-a.assets).slice(0,10).map((r,i)=><button key={r.name} className="regional-bar-row" onClick={()=>{setRegion(r.name);setTab("overview");}}><span>{i+1}</span><strong>{r.name}</strong><div className="regional-bar-track"><i style={{width:(Math.max(2,r.assets/Math.max(1,regionalAnalysis[0]?.assets??1)*100))+"%"}}/></div><b>{fmtKrw(r.assets)}</b></button>)}</div>
                 </section>
               </div>
             )}
