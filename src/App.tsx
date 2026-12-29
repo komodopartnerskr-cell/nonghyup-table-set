@@ -12,7 +12,6 @@ import type {
 } from "./lib";
 
 import {
-  formatPercent,
   formatMonth,
   calcLiabilityRatio,
   valueOf,
@@ -22,11 +21,33 @@ type SortKey = "assets" | "liabilityRatio" | "netIncome" | "name";
 type ViewTab = "overview" | "directory";
 
 const PAGE_SIZE = 30;
-const COMPARE_COLORS = ["#4F8CFF", "#18C98F", "#FF6B6B"];
-const CHART_PRIMARY = "#5C7CFA";
-const CHART_PRIMARY_DIM = "#364156";
 
-/* 숫자 쉼표 보장 포맷터 (./lib 반환값과 무관하게 100% 천 단위 쉼표 적용) */
+/* Coinbase Design System Palette */
+const CB_BLUE = "#0052FF";
+const CB_BLUE_DIM = "#2A3548";
+const CB_UP = "#05B169";
+const CB_DOWN = "#CF202F";
+const COMPARE_COLORS = [CB_BLUE, CB_UP, CB_DOWN];
+
+/**
+ * 원본 DB 값의 1단위가 실제 몇 '원'인지 지정합니다.
+ * - 원본이 '천원' 단위면: 1000 (기존 코드 assets / 100000 = 억원 기준)
+ * - 원본이 '백만원' 단위면: 1000000
+ * - 원본이 '원' 단위면: 1
+ */
+const UNIT_TO_WON = 1000;
+
+function toWon(v: number | null | undefined): number | null {
+  if (v == null || !Number.isFinite(v)) return null;
+  return v * UNIT_TO_WON;
+}
+
+function toEok(v: number | null | undefined): number {
+  const won = toWon(v);
+  return won == null ? 0 : won / 100_000_000;
+}
+
+/* 숫자 천 단위 쉼표 보장 포맷터 */
 function fmtNumber(v: number | null | undefined, digits = 0): string {
   if (v == null || !Number.isFinite(v)) return "—";
   return v.toLocaleString("ko-KR", {
@@ -35,28 +56,35 @@ function fmtNumber(v: number | null | undefined, digits = 0): string {
   });
 }
 
-function fmtKrw(v: number | null | undefined): string {
+function fmtPercent(v: number | null | undefined, digits = 1): string {
   if (v == null || !Number.isFinite(v)) return "—";
-  const abs = Math.abs(v);
-  const sign = v < 0 ? "-" : "";
-  // 원본 단위가 천원 기준으로 가정 (기존 code: assets / 100000 = 억원)
-  if (abs >= 1000000000) return `${sign}${fmtNumber(abs / 1000000000, 1)}조`;
-  if (abs >= 100000) return `${sign}${fmtNumber(abs / 100000, 0)}억`;
-  if (abs >= 1000) return `${sign}${fmtNumber(abs / 1000, 0)}백만`;
-  return `${sign}${fmtNumber(abs, 0)}천원`;
+  return `${fmtNumber(v, digits)}%`;
+}
+
+function fmtKrw(v: number | null | undefined): string {
+  const won = toWon(v);
+  if (won == null) return "—";
+  const abs = Math.abs(won);
+  const sign = won < 0 ? "-" : "";
+
+  if (abs >= 1_000_000_000_000) return `${sign}${fmtNumber(abs / 1_000_000_000_000, 1)}조`;
+  if (abs >= 100_000_000) return `${sign}${fmtNumber(abs / 100_000_000, 0)}억`;
+  if (abs >= 1_000_000) return `${sign}${fmtNumber(abs / 1_000_000, 0)}백만`;
+  return `${sign}${fmtNumber(abs, 0)}원`;
 }
 
 function fmtEok(v: number | null | undefined, digits = 0): string {
   if (v == null || !Number.isFinite(v)) return "—";
-  return `${fmtNumber(v / 100000, digits)}억`;
+  return `${fmtNumber(toEok(v), digits)}억`;
 }
 
 function fmtShortAxis(v: number): string {
-  if (!Number.isFinite(v)) return "0";
-  const abs = Math.abs(v);
-  const sign = v < 0 ? "-" : "";
-  if (abs >= 1000000000) return `${sign}${fmtNumber(abs / 1000000000, 1)}조`;
-  if (abs >= 100000) return `${sign}${fmtNumber(abs / 100000, 0)}억`;
+  const won = toWon(v);
+  if (won == null) return "0";
+  const abs = Math.abs(won);
+  const sign = won < 0 ? "-" : "";
+  if (abs >= 1_000_000_000_000) return `${sign}${fmtNumber(abs / 1_000_000_000_000, 1)}조`;
+  if (abs >= 100_000_000) return `${sign}${fmtNumber(abs / 100_000_000, 0)}억`;
   return `${sign}${fmtNumber(abs, 0)}`;
 }
 
@@ -159,18 +187,19 @@ export default function App() {
     return [...map.values()].sort((a, b) => b.assets - a.assets);
   }, [data]);
 
-  /* 자산 규모 세그먼트별 집계 (중단 가운데 차트용) */
+  /* 자산 규모 세그먼트별 집계 (원화 기준) */
   const tierStats = useMemo(() => {
     const tiers = [
-      { label: "초대형 (1조+)", min: 1_000_000_000, max: Infinity, assets: 0, count: 0, ni: 0 },
-      { label: "대형 (5천억+)", min: 500_000_000, max: 1_000_000_000, assets: 0, count: 0, ni: 0 },
-      { label: "중형 (2천억+)", min: 200_000_000, max: 500_000_000, assets: 0, count: 0, ni: 0 },
-      { label: "소형 (2천억 미만)", min: -Infinity, max: 200_000_000, assets: 0, count: 0, ni: 0 },
+      { label: "초대형 (1조+)", minEok: 10_000, maxEok: Infinity, assets: 0, count: 0, ni: 0 },
+      { label: "대형 (5천억+)", minEok: 5_000, maxEok: 10_000, assets: 0, count: 0, ni: 0 },
+      { label: "중형 (2천억+)", minEok: 2_000, maxEok: 5_000, assets: 0, count: 0, ni: 0 },
+      { label: "소형 (2천억 미만)", minEok: -Infinity, maxEok: 2_000, assets: 0, count: 0, ni: 0 },
     ];
     for (const r of activeRows) {
       const a = valueOf(r, "SQ003:A") ?? 0;
+      const aEok = toEok(a);
       const ni = valueOf(r, "SQ005:A") ?? 0;
-      const t = tiers.find((x) => a >= x.min && a < x.max) ?? tiers[3];
+      const t = tiers.find((x) => aEok >= x.minEok && aEok < x.maxEok) ?? tiers[3];
       t.assets += a;
       t.ni += ni;
       t.count += 1;
@@ -178,13 +207,13 @@ export default function App() {
     return tiers.map((t) => ({
       name: t.label.split(" ")[0],
       fullLabel: t.label,
-      assetsEok: t.assets / 100000,
+      assetsEok: toEok(t.assets),
       count: t.count,
-      niEok: t.ni / 100000,
+      niEok: toEok(t.ni),
     }));
   }, [activeRows]);
 
-  /* 당기순이익 Top 5 조합 (중단 우측 차트용) */
+  /* 당기순이익 Top 5 조합 */
   const topProfitRows = useMemo(() => {
     return [...activeRows]
       .sort((a, b) => (valueOf(b, "SQ005:A") ?? 0) - (valueOf(a, "SQ005:A") ?? 0))
@@ -198,17 +227,17 @@ export default function App() {
       }));
   }, [activeRows]);
 
-  /* 재무구조 비교 (하단 가운데 차트용) */
+  /* 재무구조 비교 */
   const structureStats = useMemo(() => {
     if (!summary) return [];
     return [
-      { name: "자산총계", value: summary.assets / 100000, raw: summary.assets },
-      { name: "부채총계", value: summary.liab / 100000, raw: summary.liab },
-      { name: "자본총계", value: summary.eq / 100000, raw: summary.eq },
+      { name: "자산총계", value: toEok(summary.assets), raw: summary.assets },
+      { name: "부채총계", value: toEok(summary.liab), raw: summary.liab },
+      { name: "자본총계", value: toEok(summary.eq), raw: summary.eq },
     ];
   }, [summary]);
 
-  /* 미니 스파크바용 데이터 (권역 상위 12개) */
+  /* 미니 스파크바용 데이터 */
   const sparkData = useMemo(() => {
     const base = regionStats.slice(0, 12);
     return {
@@ -299,7 +328,6 @@ export default function App() {
 
         {data && !loading && (
           <>
-            {/* 상단 4개 KPI 카드 + 미니 스파크바 */}
             {summary && (
               <section className="kpi-grid-4">
                 <SparkKpiCard
@@ -312,19 +340,19 @@ export default function App() {
                 <SparkKpiCard
                   label="총 자산"
                   value={fmtKrw(summary.assets)}
-                  sub={`${fmtEok(summary.assets)}`}
+                  sub={fmtEok(summary.assets)}
                   bars={sparkData.assets}
                 />
                 <SparkKpiCard
                   label="평균 부채비율"
-                  value={formatPercent(summary.liabilityRatio)}
+                  value={fmtPercent(summary.liabilityRatio)}
                   sub="부채 ÷ 자본"
                   bars={sparkData.liabRatio}
                 />
                 <SparkKpiCard
                   label="당기순이익 합계"
                   value={fmtKrw(summary.netIncome)}
-                  sub={summary.avgRoa != null ? `평균 ROA ${formatPercent(summary.avgRoa, 2)}` : "최신 기준월"}
+                  sub={summary.avgRoa != null ? `평균 ROA ${fmtPercent(summary.avgRoa, 2)}` : "최신 기준월"}
                   negative={summary.netIncome < 0}
                   bars={sparkData.ni}
                 />
@@ -333,7 +361,6 @@ export default function App() {
 
             {tab === "overview" && (
               <div className="bento-stack">
-                {/* 중단 3컬럼: 권역 히트맵 / 규모별 자산 / 순이익 Top 5 */}
                 <section className="bento-row-3">
                   {/* 권역별 수익성 히트맵 */}
                   <div className="panel">
@@ -360,8 +387,8 @@ export default function App() {
                             style={{
                               backgroundColor:
                                 item.netIncome < 0
-                                  ? "rgba(255, 107, 107, 0.35)"
-                                  : `rgba(92, 124, 250, ${0.14 + ratio * 0.78})`,
+                                  ? "rgba(207, 32, 47, 0.38)"
+                                  : `rgba(0, 82, 255, ${0.16 + ratio * 0.80})`,
                             }}
                             onClick={() => setRegion(region === item.name ? "ALL" : item.name)}
                             title={`${item.name} · 순이익 ${fmtEok(item.netIncome)} (${fmtNumber(item.count)}개)`}
@@ -374,7 +401,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* 규모별(세그먼트) 자산 막대 차트 */}
+                  {/* 규모별 자산 막대 차트 */}
                   <div className="panel">
                     <div className="panel-head">
                       <div>
@@ -389,13 +416,13 @@ export default function App() {
                           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
                           <XAxis
                             dataKey="name"
-                            tick={{ fontSize: 12, fill: "#A3AEC2" }}
+                            tick={{ fontSize: 12, fill: "#A8ACB3" }}
                             axisLine={false}
                             tickLine={false}
                           />
                           <YAxis
-                            tickFormatter={(v) => `${fmtNumber(Number(v))}`}
-                            tick={{ fontSize: 11, fill: "#7C879C" }}
+                            tickFormatter={(v) => fmtNumber(Number(v))}
+                            tick={{ fontSize: 11, fill: "#7C828A" }}
                             axisLine={false}
                             tickLine={false}
                             width={68}
@@ -422,7 +449,7 @@ export default function App() {
                           />
                           <Bar dataKey="assetsEok" radius={[8, 8, 0, 0]} barSize={36}>
                             {tierStats.map((_, i) => (
-                              <Cell key={i} fill={i === 0 ? "#5C7CFA" : i === 1 ? "#4B64C4" : i === 2 ? "#3B4D91" : "#2D3861"} />
+                              <Cell key={i} fill={i === 0 ? CB_BLUE : i === 1 ? "#1D44A8" : i === 2 ? "#1F2E5C" : "#1E222B"} />
                             ))}
                           </Bar>
                         </BarChart>
@@ -459,7 +486,6 @@ export default function App() {
                   </div>
                 </section>
 
-                {/* 하단 3컬럼: 전국 지도 / 재무구조 비교 / 권역별 자산 Top 7 */}
                 <section className="bento-row-3">
                   {/* 전국 분포 지도 */}
                   <div className="panel">
@@ -544,13 +570,13 @@ export default function App() {
                           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
                           <XAxis
                             dataKey="name"
-                            tick={{ fontSize: 12, fill: "#A3AEC2" }}
+                            tick={{ fontSize: 12, fill: "#A8ACB3" }}
                             axisLine={false}
                             tickLine={false}
                           />
                           <YAxis
-                            tickFormatter={(v) => `${fmtNumber(Number(v))}`}
-                            tick={{ fontSize: 11, fill: "#7C879C" }}
+                            tickFormatter={(v) => fmtNumber(Number(v))}
+                            tick={{ fontSize: 11, fill: "#7C828A" }}
                             axisLine={false}
                             tickLine={false}
                             width={68}
@@ -559,16 +585,16 @@ export default function App() {
                             cursor={{ fill: "rgba(255,255,255,0.04)" }}
                             formatter={(v: any) => [`${fmtNumber(Number(v))}억원`, "금액"]}
                             contentStyle={{
-                              background: "#1A202C",
-                              border: "1px solid #2D3748",
-                              borderRadius: 10,
-                              color: "#F1F5F9",
+                              background: "#0A0B0D",
+                              border: "1px solid rgba(255,255,255,0.14)",
+                              borderRadius: 12,
+                              color: "#FFFFFF",
                             }}
                           />
                           <Bar dataKey="value" radius={[8, 8, 0, 0]} barSize={44}>
-                            <Cell fill="#5C7CFA" />
-                            <Cell fill="#F06565" />
-                            <Cell fill="#18C98F" />
+                            <Cell fill={CB_BLUE} />
+                            <Cell fill={CB_DOWN} />
+                            <Cell fill={CB_UP} />
                           </Bar>
                         </BarChart>
                       </ResponsiveContainer>
@@ -589,7 +615,7 @@ export default function App() {
                         <BarChart
                           data={regionStats.slice(0, 7).map((x) => ({
                             name: x.name.replace(/특별자치도|특별자치시|광역시|특별시|도$/g, ""),
-                            assetsEok: x.assets / 100000,
+                            assetsEok: toEok(x.assets),
                           }))}
                           layout="vertical"
                           margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
@@ -597,7 +623,7 @@ export default function App() {
                           <XAxis
                             type="number"
                             tickFormatter={(v) => fmtNumber(Number(v))}
-                            tick={{ fontSize: 10, fill: "#7C879C" }}
+                            tick={{ fontSize: 10, fill: "#7C828A" }}
                             axisLine={false}
                             tickLine={false}
                           />
@@ -605,7 +631,7 @@ export default function App() {
                             type="category"
                             dataKey="name"
                             width={46}
-                            tick={{ fontSize: 12, fill: "#C8D0DF" }}
+                            tick={{ fontSize: 12, fill: "#FFFFFF" }}
                             axisLine={false}
                             tickLine={false}
                           />
@@ -613,13 +639,13 @@ export default function App() {
                             cursor={{ fill: "rgba(255,255,255,0.04)" }}
                             formatter={(v: any) => [`${fmtNumber(Number(v))}억원`, "자산"]}
                             contentStyle={{
-                              background: "#1A202C",
-                              border: "1px solid #2D3748",
-                              borderRadius: 10,
-                              color: "#F1F5F9",
+                              background: "#0A0B0D",
+                              border: "1px solid rgba(255,255,255,0.14)",
+                              borderRadius: 12,
+                              color: "#FFFFFF",
                             }}
                           />
-                          <Bar dataKey="assetsEok" fill="#5C7CFA" radius={[0, 6, 6, 0]} barSize={16} />
+                          <Bar dataKey="assetsEok" fill={CB_BLUE} radius={[0, 6, 6, 0]} barSize={16} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -628,7 +654,6 @@ export default function App() {
               </div>
             )}
 
-            {/* 디렉토리(목록) 탭 */}
             {tab === "directory" && (
               <section className="directory-section">
                 <div className="panel filter-bar">
@@ -695,7 +720,7 @@ export default function App() {
                             <td className="num">{fmtKrw(valueOf(row, "SQ003:A"))}</td>
                             <td className="num">{fmtKrw(valueOf(row, "SQ004:A4"))}</td>
                             <td className="num">{fmtKrw(valueOf(row, "SQ004:AA"))}</td>
-                            <td className="num">{formatPercent(calcLiabilityRatio(row))}</td>
+                            <td className="num">{fmtPercent(calcLiabilityRatio(row))}</td>
                             <td className={`num ${(valueOf(row, "SQ005:A") ?? 0) < 0 ? "neg" : ""}`}>
                               {fmtKrw(valueOf(row, "SQ005:A"))}
                             </td>
@@ -804,7 +829,7 @@ function SparkKpiCard({
             <Bar
               dataKey="v"
               radius={[2, 2, 0, 0]}
-              fill={accent ? CHART_PRIMARY : CHART_PRIMARY_DIM}
+              fill={accent ? CB_BLUE : CB_BLUE_DIM}
             />
           </BarChart>
         </ResponsiveContainer>
@@ -857,7 +882,7 @@ function DetailContent({ detail }: { detail: InstitutionDetailResponse }) {
         <KPI label="자산총계" value={fmtKrw(assets)} />
         <KPI label="부채총계" value={fmtKrw(liab)} />
         <KPI label="자본총계" value={fmtKrw(equity)} />
-        <KPI label="부채비율" value={formatPercent(liabilityRatio)} />
+        <KPI label="부채비율" value={fmtPercent(liabilityRatio)} />
         <KPI label="당기순이익" value={fmtKrw(netIncome)} negative={(netIncome ?? 0) < 0} />
       </div>
 
@@ -870,13 +895,13 @@ function DetailContent({ detail }: { detail: InstitutionDetailResponse }) {
                 <LineChart data={ts} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
                   <XAxis dataKey="month" tickFormatter={(v) => formatMonth(String(v))}
-                    tick={{ fontSize: 11, fill: "#8C98AD" }} axisLine={false} tickLine={false} />
+                    tick={{ fontSize: 11, fill: "#A8ACB3" }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => fmtShortAxis(Number(v))}
-                    tick={{ fontSize: 11, fill: "#8C98AD" }} axisLine={false} tickLine={false} width={64} />
+                    tick={{ fontSize: 11, fill: "#A8ACB3" }} axisLine={false} tickLine={false} width={64} />
                   <Tooltip content={<ChartTooltip />} />
-                  <Line type="monotone" dataKey="assets" name="자산" stroke="#4F8CFF" strokeWidth={2.5} dot={{ r: 3 }} />
-                  <Line type="monotone" dataKey="liab" name="부채" stroke="#FF6B6B" strokeWidth={2} dot={{ r: 3 }} />
-                  <Line type="monotone" dataKey="equity" name="자본" stroke="#18C98F" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="assets" name="자산" stroke={CB_BLUE} strokeWidth={2.5} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="liab" name="부채" stroke={CB_DOWN} strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="equity" name="자본" stroke={CB_UP} strokeWidth={2} dot={{ r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -889,11 +914,11 @@ function DetailContent({ detail }: { detail: InstitutionDetailResponse }) {
                 <BarChart data={ts} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
                   <XAxis dataKey="month" tickFormatter={(v) => formatMonth(String(v))}
-                    tick={{ fontSize: 11, fill: "#8C98AD" }} axisLine={false} tickLine={false} />
+                    tick={{ fontSize: 11, fill: "#A8ACB3" }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => fmtShortAxis(Number(v))}
-                    tick={{ fontSize: 11, fill: "#8C98AD" }} axisLine={false} tickLine={false} width={64} />
+                    tick={{ fontSize: 11, fill: "#A8ACB3" }} axisLine={false} tickLine={false} width={64} />
                   <Tooltip content={<ChartTooltip />} />
-                  <Bar dataKey="netIncome" name="당기순이익" fill="#5C7CFA" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="netIncome" name="당기순이익" fill={CB_BLUE} radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -907,10 +932,10 @@ function DetailContent({ detail }: { detail: InstitutionDetailResponse }) {
         <div className="detail-section">
           <div className="section-title">주요 지표</div>
           <div className="detail-kpis">
-            {roa != null && <KPI label="ROA" value={formatPercent(roa, 2)} />}
-            {roe != null && <KPI label="ROE" value={formatPercent(roe, 2)} />}
-            {ldr != null && <KPI label="예대율" value={formatPercent(ldr)} />}
-            {npl != null && <KPI label="고정이하여신비율" value={formatPercent(npl, 2)} />}
+            {roa != null && <KPI label="ROA" value={fmtPercent(roa, 2)} />}
+            {roe != null && <KPI label="ROE" value={fmtPercent(roe, 2)} />}
+            {ldr != null && <KPI label="예대율" value={fmtPercent(ldr)} />}
+            {npl != null && <KPI label="고정이하여신비율" value={fmtPercent(npl, 2)} />}
           </div>
         </div>
       )}
@@ -924,9 +949,9 @@ function CompareContent({ rows }: { rows: DashboardRow[] }) {
     { key: "SQ004:A4", label: "부채총계", fmt: fmtKrw },
     { key: "SQ004:AA", label: "자본총계", fmt: fmtKrw },
     { key: "SQ005:A", label: "당기순이익", fmt: fmtKrw },
-    { key: "SQ008:C", label: "ROA", fmt: (v: any) => formatPercent(v, 2) },
-    { key: "SQ008:D", label: "ROE", fmt: (v: any) => formatPercent(v, 2) },
-    { key: "SQ009:C", label: "예대율", fmt: (v: any) => formatPercent(v) },
+    { key: "SQ008:C", label: "ROA", fmt: (v: any) => fmtPercent(v, 2) },
+    { key: "SQ008:D", label: "ROE", fmt: (v: any) => fmtPercent(v, 2) },
+    { key: "SQ009:C", label: "예대율", fmt: (v: any) => fmtPercent(v) },
   ];
 
   return (
