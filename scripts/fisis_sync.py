@@ -17,10 +17,7 @@ def local(tag: str) -> str:
 
 def xml_rows(raw: bytes) -> list[dict]:
     enc_match = re.search(rb'encoding=["\']([^"\']+)["\']', raw[:200])
-    if enc_match:
-        encoding = enc_match.group(1).decode("ascii", errors="ignore").strip()
-    else:
-        encoding = "utf-8"
+    encoding = enc_match.group(1).decode("ascii", errors="ignore").strip() if enc_match else "utf-8"
     try:
         text = raw.decode(encoding, errors="replace")
     except LookupError:
@@ -51,7 +48,7 @@ def xml_rows(raw: bytes) -> list[dict]:
 
 def call(endpoint: str, params: dict) -> tuple[list[dict], str]:
     if not KEY:
-        raise RuntimeError("FISIS_AUTH 환경변수에 발급받은 API 키를 설정하세요.")
+        raise RuntimeError("FISIS_AUTH 환경변수가 없습니다.")
     query = urllib.parse.urlencode({"auth": KEY, "lang": "kr", **params})
     url = f"{BASE}/{endpoint}.xml?{query}"
     req = urllib.request.Request(url, headers=HEADERS)
@@ -73,18 +70,18 @@ def save(path: Path, data):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="data/fisis")
-    ap.add_argument("--finance-codes", help="선별한 지역농협 finance_cd 목록 JSON 파일")
-    ap.add_argument("--metrics", help="검증한 통계표/계정 코드 매핑 JSON 파일")
+    ap.add_argument("--finance-codes")
+    ap.add_argument("--metrics")
     ap.add_argument("--start-annual", default="202112")
     ap.add_argument("--end-annual", default="202512")
     ap.add_argument("--start-quarter", default="202201")
     ap.add_argument("--end-quarter", default="202612")
     ap.add_argument("--delay", type=float, default=0.35)
-    ap.add_argument("--import-url", help="(미사용) /api/import URL")
+    ap.add_argument("--import-url")
     args = ap.parse_args()
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
 
-    # [1/4] companySearch (partDiv=Q: 농업협동조합)
+    # [1/4] companySearch
     companies, raw = call("companySearch", {"partDiv": "Q"})
     save(out / "company_search.json", companies)
     (out / "company_search.xml").write_text(raw, encoding="utf-8")
@@ -95,20 +92,20 @@ def main():
     print(f"      농협 명칭 후보={len(candidates)}")
 
     if not args.finance_codes or not args.metrics:
-        print("[2/4] 목록/계정 메타데이터 확인을 위해 finance-codes 및 metrics 설정 후 재실행하세요.")
+        print("[2/4] finance-codes/metrics 없음. 여기서 종료.")
         return
 
     finance_codes = json.loads(Path(args.finance_codes).read_text(encoding="utf-8"))
     metrics = json.loads(Path(args.metrics).read_text(encoding="utf-8"))
     print(f"      finance_codes={len(finance_codes)}, metrics={len(metrics)}")
 
-    # [2/4] statisticsListSearch: lrgDiv=Q 한 번만 호출
+    # [2/4] statisticsListSearch
     rows, xml = call("statisticsListSearch", {"lrgDiv": "Q"})
     save(out / "statistics_catalog_Q.json", rows)
     (out / "statistics_catalog_Q.xml").write_text(xml, encoding="utf-8")
     print(f"[2/4] statistics catalog: {len(rows)} tables")
 
-    # [3/4] accountListSearch: metrics에 쓰인 list_no만
+    # [3/4] accountListSearch
     list_nos = sorted({m["list_no"] for m in metrics})
     accounts = {}
     for idx, list_no in enumerate(list_nos, 1):
@@ -121,51 +118,62 @@ def main():
         time.sleep(args.delay)
     save(out / "account_catalogs.json", accounts)
 
-    # [4/4] statisticsInfoSearch: list_no×term 단위로 한 번에 (전체 계정 받아서 필터)
-    metrics_by_list: dict[str, list[dict]] = {}
-    for m in metrics:
-        metrics_by_list.setdefault(m["list_no"], []).append(m)
-
+    # [4/4] statisticsInfoSearch — accountCd 명시적으로 전달
     observations, failures = [], []
+    first_call = True
     total = len(finance_codes)
     for ci, finance_cd in enumerate(finance_codes, 1):
-        for list_no, mlist in metrics_by_list.items():
+        for metric in metrics:
+            list_no = metric["list_no"]
+            account_cd = metric["account_cd"]
             for term, start, end in (("Y", args.start_annual, args.end_annual),
                                      ("Q", args.start_quarter, args.end_quarter)):
-                params = {"financeCd": finance_cd, "listNo": list_no,
-                          "term": term, "startBaseMm": start, "endBaseMm": end}
+                params = {
+                    "financeCd": finance_cd,
+                    "listNo": list_no,
+                    "accountCd": account_cd,
+                    "term": term,
+                    "startBaseMm": start,
+                    "endBaseMm": end,
+                }
                 try:
-                    rows, _ = call("statisticsInfoSearch", params)
+                    rows, raw_xml = call("statisticsInfoSearch", params)
+                    if first_call:
+                        print(f"DEBUG first statisticsInfoSearch call:")
+                        print(f"  params={params}")
+                        print(f"  rows_count={len(rows)}")
+                        if rows:
+                            print(f"  first_row_keys={list(rows[0].keys())}")
+                            print(f"  first_row={rows[0]}")
+                        else:
+                            print(f"  raw_xml_first_500={raw_xml[:500]}")
+                        first_call = False
                     for row in rows:
                         row_account = pick(row, "accountCd", "account_cd")
-                        if not row_account:
-                            continue
-                        matching = [m for m in mlist if m["account_cd"] == row_account]
-                        if not matching:
+                        if row_account and row_account != account_cd:
                             continue
                         month = pick(row, "baseMonth", "baseMm", "base_month", "date")
-                        for metric in matching:
-                            value_field = metric.get("value_field", "a")
-                            raw_value = pick(row, value_field)
-                            numeric = None
-                            candidate = raw_value.replace(",", "")
-                            if candidate and re.fullmatch(r"-?\d+(?:\.\d+)?", candidate):
-                                numeric = float(candidate)
-                            observations.append({
-                                "finance_cd": finance_cd,
-                                "list_no": list_no,
-                                "account_cd": metric["account_cd"],
-                                "term": term,
-                                "base_month": month,
-                                "value": numeric,
-                                "raw_value": raw_value,
-                                "unit": metric.get("unit"),
-                                "source_payload": json.dumps(row, ensure_ascii=False),
-                            })
+                        value_field = metric.get("value_field", "a")
+                        raw_value = pick(row, value_field)
+                        numeric = None
+                        candidate = raw_value.replace(",", "")
+                        if candidate and re.fullmatch(r"-?\d+(?:\.\d+)?", candidate):
+                            numeric = float(candidate)
+                        observations.append({
+                            "finance_cd": finance_cd,
+                            "list_no": list_no,
+                            "account_cd": account_cd,
+                            "term": term,
+                            "base_month": month,
+                            "value": numeric,
+                            "raw_value": raw_value,
+                            "unit": metric.get("unit"),
+                            "source_payload": json.dumps(row, ensure_ascii=False),
+                        })
                 except Exception as exc:
                     failures.append({
                         "finance_cd": finance_cd, "list_no": list_no,
-                        "term": term, "error": str(exc),
+                        "account_cd": account_cd, "term": term, "error": str(exc),
                     })
                 time.sleep(args.delay)
         if ci % 10 == 0 or ci == total:
