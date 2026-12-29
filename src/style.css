@@ -1,29 +1,35 @@
 @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css");
 
 :root {
-  /* Stillwater design.md palette */
-  --color-bg: #faf7f1;
-  --color-surface: #f3ede3;
-  --color-sand: #e3d5c2;
-  --color-sand-deep: #cbb79c;
-  --color-sage: #9daf8c;
-  --color-sage-deep: #6b7a5a;
-  --color-terracotta: #bc6c4e;
-  --color-terracotta-deep: #a85b3f;
-  --color-dusk: #d8a79c;
-  --color-ink: #3b3530;
-  --color-ink-soft: #7c7266;
-
-  /* Pretendard 고정 */
+  /* Gmarket-inspired semantic palette for COOP INSIGHT */
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-sand: #f5f5f5;
+  --color-sand-deep: #e0e0e0;
+  --color-sage: #00c400;
+  --color-sage-deep: #018600;
+  --color-terracotta: #ef2b2a;
+  --color-terracotta-deep: #da120d;
+  --color-dusk: #fff6f2;
+  --color-ink: #222222;
+  --color-ink-soft: #616161;
+  --color-cta: #0028ac;
+  --color-informative: #067dfd;
+  --color-brand-label: #0231a6;
+  --color-positive-bg: #e5fce3;
+  --color-informative-bg: #eef7ff;
+  --color-warning-bg: #fff5f5;
+  --color-delay: #f9560e;
+  --color-delay-bg: #fff6f2;
+  --color-divider: #eeeeee;
+  --color-card-bg: #fafafa;
   --font-sans: "Pretendard", system-ui, -apple-system, sans-serif;
-
-  /* Radii & Motion (design.md §5, §8) */
-  --radius-btn: 4px;
-  --radius-card: 8px;
-  --radius-modal: 12px;
+  --radius-btn: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
   --radius-pill: 9999px;
-  --shadow-ambient: 0 24px 48px -24px rgba(59, 53, 48, 0.16);
-  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-ambient: 0 1px 4px rgba(0, 0, 0, 0.06);
+  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -41,23 +47,12 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* 종이/리넨 미세 질감 (design.md §6) */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9999;
-  opacity: 0.32;
-  mix-blend-mode: soft-light;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
-  background-size: 200px 200px;
-}
+/* Clean white canvas: no texture overlay */
 
 button, input, select { font-family: inherit; }
 
 :focus-visible {
-  outline: 2px solid var(--color-terracotta-deep);
+  outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
 
@@ -83,8 +78,7 @@ button, input, select { font-family: inherit; }
   top: 0;
   z-index: 30;
   height: 60px;
-  background: rgba(250, 247, 241, 0.92);
-  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.96);
   border-bottom: 1px solid var(--color-sand-deep);
 }
 
@@ -544,7 +538,7 @@ button, input, select { font-family: inherit; }
 }
 
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-primary { background: var(--color-terracotta-deep); color: var(--color-bg); }
+.btn-primary { background: var(--color-ink); color: #ffffff; }
 .btn-primary:hover:not(:disabled) { opacity: 0.9; }
 .btn-secondary { background: var(--color-bg); border-color: var(--color-sand-deep); color: var(--color-ink); }
 .btn-secondary:hover:not(:disabled) { background: var(--color-sand); }
@@ -591,8 +585,7 @@ button, input, select { font-family: inherit; }
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(59, 53, 48, 0.36);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.5);
   display: flex;
   align-items: center;
   justify-content: flex-end;
