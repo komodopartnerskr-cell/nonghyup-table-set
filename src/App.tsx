@@ -428,7 +428,7 @@ export default function App() {
   const dataQuality = useMemo(() => [
     {key:"SQ003:A",label:"자산총계"},{key:"SQ004:A4",label:"부채총계"},{key:"SQ004:AA",label:"자본총계"},{key:"SQ005:A",label:"당기순이익"},
     {key:"SQ008:C",label:"ROA"},{key:"SQ008:D",label:"ROE"},{key:"SQ009:C",label:"예대율"},{key:"SQ007:C",label:"고정이하여신비율"}
-  ].map((m)=>{const available=activeRows.filter((r)=>valueOf(r,m.key)!=null).length;const months=activeRows.map((r)=>r.metrics[m.key]?.base_month).filter((v):v is string=>Boolean(v)).sort();return {...m,available,missing:activeRows.length-available,coverage:activeRows.length?available/activeRows.length*100:0,latest:months.at(-1)??"—"};}),[activeRows]);
+  ].map((m)=>{const available=activeRows.filter((r)=>valueOf(r,m.key)!=null).length;const months=activeRows.map((r)=>r.metrics[m.key]?.base_month).filter((v):v is string=>Boolean(v)).sort();return {...m,available,missing:activeRows.length-available,coverage:activeRows.length?available/activeRows.length*100:0,latest:months.length ? months[months.length - 1] : "—"};}),[activeRows]);
 
 
   const structureStats = useMemo(() => {
