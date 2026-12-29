@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar,
-  XAxis, YAxis, Tooltip,
+  XAxis, YAxis, Tooltip, Cell, CartesianGrid,
 } from "recharts";
 
 import type {
@@ -12,8 +12,6 @@ import type {
 } from "./lib";
 
 import {
-  formatKrw,
-  formatKrwShort,
   formatPercent,
   formatMonth,
   calcLiabilityRatio,
@@ -21,14 +19,53 @@ import {
 } from "./lib";
 
 type SortKey = "assets" | "liabilityRatio" | "netIncome" | "name";
+type ViewTab = "overview" | "directory";
+
 const PAGE_SIZE = 30;
-const COMPARE_COLORS = ["#3182F6", "#03B26C", "#F04452"];
+const COMPARE_COLORS = ["#4F8CFF", "#18C98F", "#FF6B6B"];
+const CHART_PRIMARY = "#5C7CFA";
+const CHART_PRIMARY_DIM = "#364156";
+
+/* 숫자 쉼표 보장 포맷터 (./lib 반환값과 무관하게 100% 천 단위 쉼표 적용) */
+function fmtNumber(v: number | null | undefined, digits = 0): string {
+  if (v == null || !Number.isFinite(v)) return "—";
+  return v.toLocaleString("ko-KR", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+function fmtKrw(v: number | null | undefined): string {
+  if (v == null || !Number.isFinite(v)) return "—";
+  const abs = Math.abs(v);
+  const sign = v < 0 ? "-" : "";
+  // 원본 단위가 천원 기준으로 가정 (기존 code: assets / 100000 = 억원)
+  if (abs >= 1000000000) return `${sign}${fmtNumber(abs / 1000000000, 1)}조`;
+  if (abs >= 100000) return `${sign}${fmtNumber(abs / 100000, 0)}억`;
+  if (abs >= 1000) return `${sign}${fmtNumber(abs / 1000, 0)}백만`;
+  return `${sign}${fmtNumber(abs, 0)}천원`;
+}
+
+function fmtEok(v: number | null | undefined, digits = 0): string {
+  if (v == null || !Number.isFinite(v)) return "—";
+  return `${fmtNumber(v / 100000, digits)}억`;
+}
+
+function fmtShortAxis(v: number): string {
+  if (!Number.isFinite(v)) return "0";
+  const abs = Math.abs(v);
+  const sign = v < 0 ? "-" : "";
+  if (abs >= 1000000000) return `${sign}${fmtNumber(abs / 1000000000, 1)}조`;
+  if (abs >= 100000) return `${sign}${fmtNumber(abs / 100000, 0)}억`;
+  return `${sign}${fmtNumber(abs, 0)}`;
+}
 
 export default function App() {
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [tab, setTab] = useState<ViewTab>("overview");
   const [region, setRegion] = useState("ALL");
   const [q, setQ] = useState("");
   const [sortBy, setSortBy] = useState<SortKey>("assets");
@@ -81,15 +118,106 @@ export default function App() {
   const safePage = Math.min(page, totalPages - 1);
   const paged = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
+  const activeRows = useMemo(() => {
+    if (!data) return [];
+    return region === "ALL" ? data.institutions : data.institutions.filter((r) => r.region_name === region);
+  }, [data, region]);
+
   const summary = useMemo(() => {
     if (!data) return null;
-    const rows = data.institutions;
+    const rows = activeRows;
     const assets = rows.reduce((s, r) => s + (valueOf(r, "SQ003:A") ?? 0), 0);
     const liab = rows.reduce((s, r) => s + (valueOf(r, "SQ004:A4") ?? 0), 0);
     const eq = rows.reduce((s, r) => s + (valueOf(r, "SQ004:AA") ?? 0), 0);
     const ni = rows.reduce((s, r) => s + (valueOf(r, "SQ005:A") ?? 0), 0);
-    return { count: rows.length, assets, liabilityRatio: eq ? (liab / eq) * 100 : 0, netIncome: ni };
+    const roaList = rows.map((r) => valueOf(r, "SQ008:C")).filter((v): v is number => v != null);
+    const avgRoa = roaList.length ? roaList.reduce((a, b) => a + b, 0) / roaList.length : null;
+    return {
+      count: rows.length,
+      assets,
+      liab,
+      eq,
+      liabilityRatio: eq ? (liab / eq) * 100 : 0,
+      netIncome: ni,
+      avgRoa,
+    };
+  }, [data, activeRows]);
+
+  const regionStats = useMemo(() => {
+    if (!data) return [];
+    const map = new Map<string, { name: string; count: number; assets: number; liab: number; eq: number; netIncome: number }>();
+    for (const row of data.institutions) {
+      const name = row.region_name || "지역 미분류";
+      const item = map.get(name) ?? { name, count: 0, assets: 0, liab: 0, eq: 0, netIncome: 0 };
+      item.count += 1;
+      item.assets += valueOf(row, "SQ003:A") ?? 0;
+      item.liab += valueOf(row, "SQ004:A4") ?? 0;
+      item.eq += valueOf(row, "SQ004:AA") ?? 0;
+      item.netIncome += valueOf(row, "SQ005:A") ?? 0;
+      map.set(name, item);
+    }
+    return [...map.values()].sort((a, b) => b.assets - a.assets);
   }, [data]);
+
+  /* 자산 규모 세그먼트별 집계 (중단 가운데 차트용) */
+  const tierStats = useMemo(() => {
+    const tiers = [
+      { label: "초대형 (1조+)", min: 1_000_000_000, max: Infinity, assets: 0, count: 0, ni: 0 },
+      { label: "대형 (5천억+)", min: 500_000_000, max: 1_000_000_000, assets: 0, count: 0, ni: 0 },
+      { label: "중형 (2천억+)", min: 200_000_000, max: 500_000_000, assets: 0, count: 0, ni: 0 },
+      { label: "소형 (2천억 미만)", min: -Infinity, max: 200_000_000, assets: 0, count: 0, ni: 0 },
+    ];
+    for (const r of activeRows) {
+      const a = valueOf(r, "SQ003:A") ?? 0;
+      const ni = valueOf(r, "SQ005:A") ?? 0;
+      const t = tiers.find((x) => a >= x.min && a < x.max) ?? tiers[3];
+      t.assets += a;
+      t.ni += ni;
+      t.count += 1;
+    }
+    return tiers.map((t) => ({
+      name: t.label.split(" ")[0],
+      fullLabel: t.label,
+      assetsEok: t.assets / 100000,
+      count: t.count,
+      niEok: t.ni / 100000,
+    }));
+  }, [activeRows]);
+
+  /* 당기순이익 Top 5 조합 (중단 우측 차트용) */
+  const topProfitRows = useMemo(() => {
+    return [...activeRows]
+      .sort((a, b) => (valueOf(b, "SQ005:A") ?? 0) - (valueOf(a, "SQ005:A") ?? 0))
+      .slice(0, 5)
+      .map((r) => ({
+        cd: r.finance_cd,
+        name: r.finance_nm,
+        region: r.region_name || "—",
+        ni: valueOf(r, "SQ005:A") ?? 0,
+        assets: valueOf(r, "SQ003:A") ?? 0,
+      }));
+  }, [activeRows]);
+
+  /* 재무구조 비교 (하단 가운데 차트용) */
+  const structureStats = useMemo(() => {
+    if (!summary) return [];
+    return [
+      { name: "자산총계", value: summary.assets / 100000, raw: summary.assets },
+      { name: "부채총계", value: summary.liab / 100000, raw: summary.liab },
+      { name: "자본총계", value: summary.eq / 100000, raw: summary.eq },
+    ];
+  }, [summary]);
+
+  /* 미니 스파크바용 데이터 (권역 상위 12개) */
+  const sparkData = useMemo(() => {
+    const base = regionStats.slice(0, 12);
+    return {
+      count: base.map((x) => ({ v: x.count })),
+      assets: base.map((x) => ({ v: x.assets })),
+      liabRatio: base.map((x) => ({ v: x.eq ? (x.liab / x.eq) * 100 : 0 })),
+      ni: base.map((x) => ({ v: Math.max(x.netIncome, 0) })),
+    };
+  }, [regionStats]);
 
   async function openDetail(cd: string) {
     setDetailCd(cd); setDetail(null); setDetailLoading(true);
@@ -109,42 +237,58 @@ export default function App() {
   }
 
   const compareRows = data?.institutions.filter((r) => compare.has(r.finance_cd)) ?? [];
-
-  const regionStats = useMemo(() => {
-    if (!data) return [];
-    const map = new Map<string, { name: string; count: number; assets: number; netIncome: number }>();
-    for (const row of data.institutions) {
-      const name = row.region_name || "지역 미분류";
-      const item = map.get(name) ?? { name, count: 0, assets: 0, netIncome: 0 };
-      item.count += 1;
-      item.assets += valueOf(row, "SQ003:A") ?? 0;
-      item.netIncome += valueOf(row, "SQ005:A") ?? 0;
-      map.set(name, item);
-    }
-    return [...map.values()].sort((a, b) => b.assets - a.assets);
-  }, [data]);
-
+  const latestMonth = data?.base_months?.[data.base_months.length - 1] ?? "";
+  const maxNi = Math.max(...topProfitRows.map((x) => Math.abs(x.ni)), 1);
 
   return (
     <div className="app">
-      <header className="header">
-        <div className="header-inner">
-          <div className="brand">
-            <div className="brand-mark">C</div>
-            <div>
-              <div className="brand-title">COOP INSIGHT</div>
-              <div className="brand-sub">전국 지역농협 재무 비교</div>
-            </div>
+      <div className="hero-backdrop" />
+
+      <header className="top-bar">
+        <div className="top-bar-inner">
+          <div className="meta-status">
+            <span className="status-dot" />
+            <span>{latestMonth ? `기준월 ${formatMonth(latestMonth)}` : "COOP INSIGHT"}</span>
           </div>
-          {data && data.base_months.length > 0 && (
-            <span className="pill">
-              기준 {formatMonth(data.base_months[data.base_months.length - 1])}
-            </span>
-          )}
+
+          <div className="segmented-tabs" role="tablist">
+            <button
+              className={`seg-btn ${tab === "overview" ? "active" : ""}`}
+              onClick={() => setTab("overview")}
+            >
+              전국 현황
+            </button>
+            <button
+              className={`seg-btn ${tab === "directory" ? "active" : ""}`}
+              onClick={() => setTab("directory")}
+            >
+              농협 목록
+            </button>
+          </div>
+
+          <div className="top-actions">
+            {region !== "ALL" && (
+              <button className="chip-reset" onClick={() => setRegion("ALL")}>
+                {region} ✕
+              </button>
+            )}
+            <span className="top-badge">COOP INSIGHT</span>
+          </div>
         </div>
       </header>
 
       <main className="container">
+        <div className="hero-title-row">
+          <div>
+            <h1>전국 지역농협 금융 대시보드</h1>
+            <p className="hero-sub">
+              {region === "ALL"
+                ? `전국 ${fmtNumber(data?.institutions.length ?? 0)}개 조합의 자산·부채·자본 및 수익성 모니터링`
+                : `${region} 권역 ${fmtNumber(activeRows.length)}개 조합 필터 적용 중`}
+            </p>
+          </div>
+        </div>
+
         {error && <div className="error-banner">데이터를 불러오지 못했어요. {error}</div>}
         {loading && (
           <div className="loading-view">
@@ -155,224 +299,433 @@ export default function App() {
 
         {data && !loading && (
           <>
+            {/* 상단 4개 KPI 카드 + 미니 스파크바 */}
             {summary && (
-              <div className="summary-grid">
-                <SummaryCard label="전체 농협" value={`${summary.count.toLocaleString("ko-KR")}개`} sub="활성 조합" />
-                <SummaryCard label="총 자산" value={formatKrw(summary.assets)} sub="합산" />
-                <SummaryCard label="평균 부채비율" value={formatPercent(summary.liabilityRatio)} sub="부채 ÷ 자본" />
-                <SummaryCard
-                  label="당기순이익 합계"
-                  value={formatKrw(summary.netIncome)}
-                  sub={formatMonth(data.base_months[data.base_months.length - 1] ?? "") + " 기준"}
-                  negative={summary.netIncome < 0}
+              <section className="kpi-grid-4">
+                <SparkKpiCard
+                  label="대상 농협 수"
+                  value={`${fmtNumber(summary.count)}개`}
+                  sub={region === "ALL" ? "전국 합산" : `${region} 권역`}
+                  accent
+                  bars={sparkData.count}
                 />
-              </div>
+                <SparkKpiCard
+                  label="총 자산"
+                  value={fmtKrw(summary.assets)}
+                  sub={`${fmtEok(summary.assets)}`}
+                  bars={sparkData.assets}
+                />
+                <SparkKpiCard
+                  label="평균 부채비율"
+                  value={formatPercent(summary.liabilityRatio)}
+                  sub="부채 ÷ 자본"
+                  bars={sparkData.liabRatio}
+                />
+                <SparkKpiCard
+                  label="당기순이익 합계"
+                  value={fmtKrw(summary.netIncome)}
+                  sub={summary.avgRoa != null ? `평균 ROA ${formatPercent(summary.avgRoa, 2)}` : "최신 기준월"}
+                  negative={summary.netIncome < 0}
+                  bars={sparkData.ni}
+                />
+              </section>
             )}
 
-            <section className="dashboard-overview">
-              <div className="section-heading">
-                <div>
-                  <div className="eyebrow">NATIONAL OVERVIEW</div>
-                  <h1>전국 지역농협 현황</h1>
-                  <p>전국 농협의 최신 재무정보를 권역별로 살펴보세요.</p>
-                </div>
-                <div className="overview-meta">
-                  <span className="status-dot" />
-                  {formatMonth(data.base_months[data.base_months.length - 1] ?? "")} 기준 데이터
-                </div>
-              </div>
-
-              <div className="overview-grid">
-                <section className="card region-map-card">
-                  <div className="panel-heading">
-                    <div>
-                      <h2>권역별 농협 분포</h2>
-                      <p>지역을 선택하면 해당 농협 목록을 확인할 수 있어요.</p>
+            {tab === "overview" && (
+              <div className="bento-stack">
+                {/* 중단 3컬럼: 권역 히트맵 / 규모별 자산 / 순이익 Top 5 */}
+                <section className="bento-row-3">
+                  {/* 권역별 수익성 히트맵 */}
+                  <div className="panel">
+                    <div className="panel-head">
+                      <div>
+                        <h2>권역별 순이익 히트맵</h2>
+                        <p>색이 진할수록 순이익 합계가 큼 (클릭 시 필터)</p>
+                      </div>
+                      <div className="heat-scale">
+                        <span>Low</span>
+                        <i />
+                        <span>High</span>
+                      </div>
                     </div>
-                    {region !== "ALL" && (
-                      <button className="text-button" onClick={() => setRegion("ALL")}>전체 보기</button>
-                    )}
-                  </div>
-                  <div className="map-and-legend">
-                    <div className="korea-map" role="group" aria-label="권역 선택">
-                      <div className="map-shape" />
-                      {regionStats.map((item, index) => {
-                        const positions: Record<string, [number, number]> = {
-                          "서울": [48, 23], "서울특별시": [48, 23],
-                          "경기": [56, 17], "경기도": [56, 17],
-                          "인천": [34, 26], "인천광역시": [34, 26],
-                          "강원": [76, 24], "강원도": [76, 24], "강원특별자치도": [76, 24],
-                          "충북": [62, 39], "충청북도": [62, 39],
-                          "충남": [35, 43], "충청남도": [35, 43], "대전": [51, 48], "대전광역시": [51, 48],
-                          "세종": [45, 39], "세종특별자치시": [45, 39],
-                          "전북": [40, 61], "전라북도": [40, 61], "전북특별자치도": [40, 61],
-                          "광주": [30, 76], "광주광역시": [30, 76],
-                          "전남": [43, 83], "전라남도": [43, 83],
-                          "경북": [76, 53], "경상북도": [76, 53], "대구": [72, 64], "대구광역시": [72, 64],
-                          "경남": [65, 79], "경상남도": [65, 79], "부산": [83, 82], "부산광역시": [83, 82],
-                          "울산": [88, 70], "울산광역시": [88, 70], "제주": [23, 96], "제주특별자치도": [23, 96]
-                        };
-                        const key = Object.keys(positions).find(k => item.name.includes(k));
-                        const [x, y] = key ? positions[key] : [18 + (index % 5) * 16, 18 + Math.floor(index / 5) * 22];
+                    <div className="heatmap-grid">
+                      {regionStats.slice(0, 16).map((item) => {
+                        const maxRegNi = Math.max(...regionStats.map((x) => Math.max(x.netIncome, 0)), 1);
+                        const ratio = Math.max(0, Math.min(1, item.netIncome / maxRegNi));
+                        const shortName = item.name.replace(/특별자치도|특별자치시|광역시|특별시|도$/g, "");
                         return (
                           <button
                             key={item.name}
-                            className={`map-point ${region === item.name ? "active" : ""}`}
-                            style={{ left: `${x}%`, top: `${y}%` }}
-                            onClick={() => setRegion(item.name)}
-                            title={`${item.name} · ${item.count.toLocaleString()}개`}
+                            className={`heat-cell ${region === item.name ? "active" : ""}`}
+                            style={{
+                              backgroundColor:
+                                item.netIncome < 0
+                                  ? "rgba(255, 107, 107, 0.35)"
+                                  : `rgba(92, 124, 250, ${0.14 + ratio * 0.78})`,
+                            }}
+                            onClick={() => setRegion(region === item.name ? "ALL" : item.name)}
+                            title={`${item.name} · 순이익 ${fmtEok(item.netIncome)} (${fmtNumber(item.count)}개)`}
                           >
-                            <span className="map-point-dot" />
-                            <span className="map-point-label">{item.name.replace(/특별자치도|특별자치시|광역시|특별시|도$/g, "")}</span>
+                            <span className="heat-name">{shortName}</span>
+                            <span className="heat-val">{fmtKrw(item.netIncome)}</span>
                           </button>
                         );
                       })}
                     </div>
-                    <div className="region-legend">
-                      {regionStats.slice(0, 8).map((item, index) => (
-                        <button key={item.name} className={`region-legend-row ${region === item.name ? "active" : ""}`}
-                          onClick={() => setRegion(item.name)}>
-                          <span className="legend-rank">{String(index + 1).padStart(2, "0")}</span>
-                          <span className="region-legend-name">{item.name}</span>
-                          <strong>{item.count.toLocaleString()}개</strong>
+                  </div>
+
+                  {/* 규모별(세그먼트) 자산 막대 차트 */}
+                  <div className="panel">
+                    <div className="panel-head">
+                      <div>
+                        <h2>규모별 자산 합계</h2>
+                        <p>초대형·대형·중형·소형 조합 분포</p>
+                      </div>
+                      <span className="unit-tag">억원</span>
+                    </div>
+                    <div className="chart-box">
+                      <ResponsiveContainer width="100%" height={230}>
+                        <BarChart data={tierStats} margin={{ top: 14, right: 8, left: 0, bottom: 4 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                          <XAxis
+                            dataKey="name"
+                            tick={{ fontSize: 12, fill: "#A3AEC2" }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            tickFormatter={(v) => `${fmtNumber(Number(v))}`}
+                            tick={{ fontSize: 11, fill: "#7C879C" }}
+                            axisLine={false}
+                            tickLine={false}
+                            width={68}
+                          />
+                          <Tooltip
+                            cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                            content={({ active, payload }) => {
+                              if (!active || !payload?.length) return null;
+                              const d = payload[0].payload;
+                              return (
+                                <div className="chart-tooltip">
+                                  <div className="chart-tooltip-label">{d.fullLabel}</div>
+                                  <div className="chart-tooltip-row">
+                                    <span className="chart-tooltip-name">자산 합계</span>
+                                    <span className="chart-tooltip-value">{fmtNumber(d.assetsEok)}억원</span>
+                                  </div>
+                                  <div className="chart-tooltip-row">
+                                    <span className="chart-tooltip-name">조합 수</span>
+                                    <span className="chart-tooltip-value">{fmtNumber(d.count)}개</span>
+                                  </div>
+                                </div>
+                              );
+                            }}
+                          />
+                          <Bar dataKey="assetsEok" radius={[8, 8, 0, 0]} barSize={36}>
+                            {tierStats.map((_, i) => (
+                              <Cell key={i} fill={i === 0 ? "#5C7CFA" : i === 1 ? "#4B64C4" : i === 2 ? "#3B4D91" : "#2D3861"} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+
+                  {/* 당기순이익 Top 5 조합 */}
+                  <div className="panel">
+                    <div className="panel-head">
+                      <div>
+                        <h2>당기순이익 Top 5</h2>
+                        <p>클릭 시 해당 조합 상세 재무제표</p>
+                      </div>
+                    </div>
+                    <div className="rank-list">
+                      {topProfitRows.map((row, idx) => (
+                        <button key={row.cd} className="rank-item" onClick={() => openDetail(row.cd)}>
+                          <div className="rank-top">
+                            <span className="rank-num">{idx + 1}</span>
+                            <span className="rank-name">{row.name}</span>
+                            <span className="rank-val">{fmtKrw(row.ni)}</span>
+                          </div>
+                          <div className="rank-bar-track">
+                            <div
+                              className="rank-bar-fill"
+                              style={{ width: `${(Math.abs(row.ni) / maxNi) * 100}%` }}
+                            />
+                          </div>
+                          <div className="rank-sub">{row.region} · 자산 {fmtKrw(row.assets)}</div>
                         </button>
                       ))}
                     </div>
                   </div>
                 </section>
 
-                <section className="card region-chart-card">
-                  <div className="panel-heading">
-                    <div>
-                      <h2>권역별 자산 규모</h2>
-                      <p>최신 기준월의 지역별 자산 합계</p>
+                {/* 하단 3컬럼: 전국 지도 / 재무구조 비교 / 권역별 자산 Top 7 */}
+                <section className="bento-row-3">
+                  {/* 전국 분포 지도 */}
+                  <div className="panel">
+                    <div className="panel-head">
+                      <div>
+                        <h2>권역별 분포 지도</h2>
+                        <p>지역 클릭 시 대시보드 전체 필터</p>
+                      </div>
                     </div>
-                    <span className="chart-unit">단위: 억원</span>
+                    <div className="map-split">
+                      <div className="korea-map" role="group" aria-label="권역 선택">
+                        <div className="map-shape" />
+                        {regionStats.map((item, index) => {
+                          const positions: Record<string, [number, number]> = {
+                            "서울": [46, 22], "서울특별시": [46, 22],
+                            "경기": [54, 15], "경기도": [54, 15],
+                            "인천": [32, 26], "인천광역시": [32, 26],
+                            "강원": [76, 23], "강원도": [76, 23], "강원특별자치도": [76, 23],
+                            "충북": [61, 39], "충청북도": [61, 39],
+                            "충남": [33, 44], "충청남도": [33, 44],
+                            "대전": [50, 49], "대전광역시": [50, 49],
+                            "세종": [43, 39], "세종특별자치시": [43, 39],
+                            "전북": [38, 62], "전라북도": [38, 62], "전북특별자치도": [38, 62],
+                            "광주": [28, 77], "광주광역시": [28, 77],
+                            "전남": [42, 85], "전라남도": [42, 85],
+                            "경북": [75, 53], "경상북도": [75, 53],
+                            "대구": [72, 65], "대구광역시": [72, 65],
+                            "경남": [64, 80], "경상남도": [64, 80],
+                            "부산": [83, 83], "부산광역시": [83, 83],
+                            "울산": [88, 71], "울산광역시": [88, 71],
+                            "제주": [22, 95], "제주특별자치도": [22, 95],
+                          };
+                          const key = Object.keys(positions).find((k) => item.name.includes(k));
+                          const [x, y] = key ? positions[key] : [18 + (index % 5) * 16, 18 + Math.floor(index / 5) * 22];
+                          return (
+                            <button
+                              key={item.name}
+                              className={`map-point ${region === item.name ? "active" : ""}`}
+                              style={{ left: `${x}%`, top: `${y}%` }}
+                              onClick={() => setRegion(region === item.name ? "ALL" : item.name)}
+                              title={`${item.name} · ${fmtNumber(item.count)}개`}
+                            >
+                              <span className="map-point-dot" />
+                              <span className="map-point-label">
+                                {item.name.replace(/특별자치도|특별자치시|광역시|특별시|도$/g, "")}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="top-regions">
+                        <div className="top-regions-title">Top 3 권역</div>
+                        {regionStats.slice(0, 3).map((item, i) => (
+                          <button
+                            key={item.name}
+                            className={`top-region-card ${region === item.name ? "active" : ""}`}
+                            onClick={() => setRegion(region === item.name ? "ALL" : item.name)}
+                          >
+                            <span className="tr-rank">{i + 1}</span>
+                            <div className="tr-info">
+                              <strong>{item.name}</strong>
+                              <span>{fmtKrw(item.assets)} · {fmtNumber(item.count)}개</span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                  <div className="region-chart">
-                    <ResponsiveContainer width="100%" height={280}>
-                      <BarChart data={regionStats.slice(0, 9).map(x => ({ ...x, assetsEok: x.assets / 100000 }))} layout="vertical"
-                        margin={{ top: 4, right: 16, left: 8, bottom: 4 }}>
-                        <XAxis type="number" hide />
-                        <YAxis type="category" dataKey="name" width={72} tick={{ fontSize: 12, fill: "#6B7684" }} axisLine={false} tickLine={false} />
-                        <Tooltip formatter={(v: any) => [`${Number(v).toLocaleString("ko-KR", { maximumFractionDigits: 0 })}억원`, "자산"]} />
-                        <Bar dataKey="assetsEok" fill="#3182F6" radius={[0, 6, 6, 0]} barSize={17} />
-                      </BarChart>
-                    </ResponsiveContainer>
+
+                  {/* 자산 · 부채 · 자본 구조 */}
+                  <div className="panel">
+                    <div className="panel-head">
+                      <div>
+                        <h2>자산 · 부채 · 자본 구조</h2>
+                        <p>선택 범위 합산 재무상태</p>
+                      </div>
+                      <span className="unit-tag">억원</span>
+                    </div>
+                    <div className="chart-box">
+                      <ResponsiveContainer width="100%" height={230}>
+                        <BarChart data={structureStats} margin={{ top: 14, right: 8, left: 0, bottom: 4 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                          <XAxis
+                            dataKey="name"
+                            tick={{ fontSize: 12, fill: "#A3AEC2" }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            tickFormatter={(v) => `${fmtNumber(Number(v))}`}
+                            tick={{ fontSize: 11, fill: "#7C879C" }}
+                            axisLine={false}
+                            tickLine={false}
+                            width={68}
+                          />
+                          <Tooltip
+                            cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                            formatter={(v: any) => [`${fmtNumber(Number(v))}억원`, "금액"]}
+                            contentStyle={{
+                              background: "#1A202C",
+                              border: "1px solid #2D3748",
+                              borderRadius: 10,
+                              color: "#F1F5F9",
+                            }}
+                          />
+                          <Bar dataKey="value" radius={[8, 8, 0, 0]} barSize={44}>
+                            <Cell fill="#5C7CFA" />
+                            <Cell fill="#F06565" />
+                            <Cell fill="#18C98F" />
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
                   </div>
-                  <div className="chart-footnote">지역별 합산값이며, 개별 조합의 상세 재무정보는 목록에서 확인할 수 있습니다.</div>
+
+                  {/* 권역별 자산 규모 Top 7 가로 막대 */}
+                  <div className="panel">
+                    <div className="panel-head">
+                      <div>
+                        <h2>권역별 자산 Top 7</h2>
+                        <p>지역 합산 자산총계 기준</p>
+                      </div>
+                      <span className="unit-tag">억원</span>
+                    </div>
+                    <div className="chart-box">
+                      <ResponsiveContainer width="100%" height={230}>
+                        <BarChart
+                          data={regionStats.slice(0, 7).map((x) => ({
+                            name: x.name.replace(/특별자치도|특별자치시|광역시|특별시|도$/g, ""),
+                            assetsEok: x.assets / 100000,
+                          }))}
+                          layout="vertical"
+                          margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
+                        >
+                          <XAxis
+                            type="number"
+                            tickFormatter={(v) => fmtNumber(Number(v))}
+                            tick={{ fontSize: 10, fill: "#7C879C" }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            type="category"
+                            dataKey="name"
+                            width={46}
+                            tick={{ fontSize: 12, fill: "#C8D0DF" }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                            formatter={(v: any) => [`${fmtNumber(Number(v))}억원`, "자산"]}
+                            contentStyle={{
+                              background: "#1A202C",
+                              border: "1px solid #2D3748",
+                              borderRadius: 10,
+                              color: "#F1F5F9",
+                            }}
+                          />
+                          <Bar dataKey="assetsEok" fill="#5C7CFA" radius={[0, 6, 6, 0]} barSize={16} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
                 </section>
               </div>
+            )}
 
-              <div className="insight-strip">
-                <div>
-                  <span className="insight-label">가장 많은 농협이 등록된 지역</span>
-                  <strong>{[...regionStats].sort((a, b) => b.count - a.count)[0]?.name ?? "—"}</strong>
+            {/* 디렉토리(목록) 탭 */}
+            {tab === "directory" && (
+              <section className="directory-section">
+                <div className="panel filter-bar">
+                  <div className="filter-group">
+                    <label className="filter-label">지역</label>
+                    <select className="select" value={region} onChange={(e) => setRegion(e.target.value)}>
+                      <option value="ALL">전체</option>
+                      {regions.map((r) => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  </div>
+                  <div className="filter-group" style={{ flex: 1, minWidth: 200 }}>
+                    <label className="filter-label">검색</label>
+                    <input
+                      className="input"
+                      type="search"
+                      placeholder="농협 이름 또는 코드"
+                      value={q}
+                      onChange={(e) => setQ(e.target.value)}
+                    />
+                  </div>
+                  <div className="filter-group">
+                    <label className="filter-label">정렬</label>
+                    <select className="select" value={sortBy} onChange={(e) => setSortBy(e.target.value as SortKey)}>
+                      <option value="assets">자산 규모순</option>
+                      <option value="liabilityRatio">부채비율순</option>
+                      <option value="netIncome">당기순이익순</option>
+                      <option value="name">이름순</option>
+                    </select>
+                  </div>
+                  <div className="filter-count">{fmtNumber(filtered.length)}개</div>
                 </div>
-                <div>
-                  <span className="insight-label">해당 지역 기관 수</span>
-                  <strong>{([ ...regionStats ].sort((a, b) => b.count - a.count)[0]?.count ?? 0).toLocaleString()}개</strong>
-                </div>
-                <div>
-                  <span className="insight-label">전국 비교 대상</span>
-                  <strong>{data.institutions.length.toLocaleString()}개 조합</strong>
-                </div>
-              </div>
-            </section>
 
-            <div className="list-section-heading">
-              <div>
-                <div className="eyebrow">INSTITUTION DIRECTORY</div>
-                <h2>{region === "ALL" ? "전체 지역농협" : `${region} 농협 목록`}</h2>
-                <p>농협을 선택하면 실제 적재된 재무 관측치와 추이를 확인할 수 있습니다.</p>
-              </div>
-            </div>
+                <div className="panel table-card">
+                  <div className="table-scroll">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th style={{ width: 44 }} />
+                          <th>농협</th>
+                          <th>지역</th>
+                          <th className="num">자산총계</th>
+                          <th className="num">부채총계</th>
+                          <th className="num">자본총계</th>
+                          <th className="num">부채비율</th>
+                          <th className="num">당기순이익</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {paged.map((row) => (
+                          <tr key={row.finance_cd} onClick={() => openDetail(row.finance_cd)}>
+                            <td onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                checked={compare.has(row.finance_cd)}
+                                onChange={() => toggleCompare(row.finance_cd)}
+                                aria-label="비교 선택"
+                              />
+                            </td>
+                            <td>
+                              <div className="inst-name">{row.finance_nm}</div>
+                              <div className="inst-code">{row.finance_cd}</div>
+                            </td>
+                            <td>{row.region_name || "—"}</td>
+                            <td className="num">{fmtKrw(valueOf(row, "SQ003:A"))}</td>
+                            <td className="num">{fmtKrw(valueOf(row, "SQ004:A4"))}</td>
+                            <td className="num">{fmtKrw(valueOf(row, "SQ004:AA"))}</td>
+                            <td className="num">{formatPercent(calcLiabilityRatio(row))}</td>
+                            <td className={`num ${(valueOf(row, "SQ005:A") ?? 0) < 0 ? "neg" : ""}`}>
+                              {fmtKrw(valueOf(row, "SQ005:A"))}
+                            </td>
+                          </tr>
+                        ))}
+                        {paged.length === 0 && (
+                          <tr><td colSpan={8} className="empty-cell">조건에 맞는 농협이 없어요</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
 
-            <div className="card filter-bar">
-              <div className="filter-group">
-                <label className="filter-label">지역</label>
-                <select className="select" value={region} onChange={(e) => setRegion(e.target.value)}>
-                  <option value="ALL">전체</option>
-                  {regions.map((r) => <option key={r} value={r}>{r}</option>)}
-                </select>
-              </div>
-              <div className="filter-group" style={{ flex: 1, minWidth: 200 }}>
-                <label className="filter-label">검색</label>
-                <input
-                  className="input" type="search" placeholder="농협 이름 또는 코드"
-                  value={q} onChange={(e) => setQ(e.target.value)}
-                />
-              </div>
-              <div className="filter-group">
-                <label className="filter-label">정렬</label>
-                <select className="select" value={sortBy} onChange={(e) => setSortBy(e.target.value as SortKey)}>
-                  <option value="assets">자산 규모순</option>
-                  <option value="liabilityRatio">부채비율순</option>
-                  <option value="netIncome">당기순이익순</option>
-                  <option value="name">이름순</option>
-                </select>
-              </div>
-              <div className="filter-count">{filtered.length.toLocaleString("ko-KR")}개</div>
-            </div>
-
-            <div className="card table-card">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th style={{ width: 44 }} />
-                    <th>농협</th><th>지역</th>
-                    <th className="num">자산총계</th>
-                    <th className="num">부채총계</th>
-                    <th className="num">자본총계</th>
-                    <th className="num">부채비율</th>
-                    <th className="num">당기순이익</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.map((row) => (
-                    <tr key={row.finance_cd} onClick={() => openDetail(row.finance_cd)}>
-                      <td onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox" checked={compare.has(row.finance_cd)}
-                          onChange={() => toggleCompare(row.finance_cd)}
-                          aria-label="비교 선택"
-                        />
-                      </td>
-                      <td>
-                        <div className="inst-name">{row.finance_nm}</div>
-                        <div className="inst-code">{row.finance_cd}</div>
-                      </td>
-                      <td>{row.region_name || "—"}</td>
-                      <td className="num">{formatKrw(valueOf(row, "SQ003:A"))}</td>
-                      <td className="num">{formatKrw(valueOf(row, "SQ004:A4"))}</td>
-                      <td className="num">{formatKrw(valueOf(row, "SQ004:AA"))}</td>
-                      <td className="num">{formatPercent(calcLiabilityRatio(row))}</td>
-                      <td className={`num ${(valueOf(row, "SQ005:A") ?? 0) < 0 ? "neg" : ""}`}>
-                        {formatKrw(valueOf(row, "SQ005:A"))}
-                      </td>
-                    </tr>
-                  ))}
-                  {paged.length === 0 && (
-                    <tr><td colSpan={8} className="empty-cell">조건에 맞는 농협이 없어요</td></tr>
+                  {totalPages > 1 && (
+                    <div className="pagination">
+                      <button className="btn btn-ghost" disabled={safePage === 0}
+                        onClick={() => setPage((p) => Math.max(0, p - 1))}>이전</button>
+                      <span className="page-info">{fmtNumber(safePage + 1)} / {fmtNumber(totalPages)}</span>
+                      <button className="btn btn-ghost" disabled={safePage >= totalPages - 1}
+                        onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}>다음</button>
+                    </div>
                   )}
-                </tbody>
-              </table>
-
-              {totalPages > 1 && (
-                <div className="pagination">
-                  <button className="btn btn-ghost" disabled={safePage === 0}
-                    onClick={() => setPage((p) => Math.max(0, p - 1))}>이전</button>
-                  <span className="page-info">{(safePage + 1).toLocaleString("ko-KR")} / {totalPages.toLocaleString("ko-KR")}</span>
-                  <button className="btn btn-ghost" disabled={safePage >= totalPages - 1}
-                    onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}>다음</button>
                 </div>
-              )}
-            </div>
+              </section>
+            )}
           </>
         )}
+
         <footer className="dashboard-footer">
           <span>COOP INSIGHT</span>
-          <span>전국 지역농협 재무 데이터 모니터링</span>
+          <span>전국 지역농협 재무 모니터링</span>
         </footer>
       </main>
 
@@ -428,14 +781,34 @@ export default function App() {
   );
 }
 
-function SummaryCard({ label, value, sub, negative }: {
-  label: string; value: string; sub?: string; negative?: boolean;
+function SparkKpiCard({
+  label, value, sub, negative, accent, bars,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  negative?: boolean;
+  accent?: boolean;
+  bars: { v: number }[];
 }) {
   return (
-    <div className="summary-card">
-      <div className="summary-label">{label}</div>
-      <div className={`summary-value ${negative ? "neg" : ""}`}>{value}</div>
-      {sub && <div className="summary-sub">{sub}</div>}
+    <div className={`spark-card ${accent ? "accent" : ""}`}>
+      <div className="spark-left">
+        <div className="spark-label">{label}</div>
+        <div className={`spark-value ${negative ? "neg" : ""}`}>{value}</div>
+        {sub && <div className="spark-sub">{sub}</div>}
+      </div>
+      <div className="spark-chart">
+        <ResponsiveContainer width="100%" height={48}>
+          <BarChart data={bars} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
+            <Bar
+              dataKey="v"
+              radius={[2, 2, 0, 0]}
+              fill={accent ? CHART_PRIMARY : CHART_PRIMARY_DIM}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }
@@ -481,11 +854,11 @@ function DetailContent({ detail }: { detail: InstitutionDetailResponse }) {
   return (
     <div className="detail-body">
       <div className="detail-kpis">
-        <KPI label="자산총계" value={formatKrw(assets)} />
-        <KPI label="부채총계" value={formatKrw(liab)} />
-        <KPI label="자본총계" value={formatKrw(equity)} />
+        <KPI label="자산총계" value={fmtKrw(assets)} />
+        <KPI label="부채총계" value={fmtKrw(liab)} />
+        <KPI label="자본총계" value={fmtKrw(equity)} />
         <KPI label="부채비율" value={formatPercent(liabilityRatio)} />
-        <KPI label="당기순이익" value={formatKrw(netIncome)} negative={(netIncome ?? 0) < 0} />
+        <KPI label="당기순이익" value={fmtKrw(netIncome)} negative={(netIncome ?? 0) < 0} />
       </div>
 
       {ts.length > 0 ? (
@@ -495,14 +868,15 @@ function DetailContent({ detail }: { detail: InstitutionDetailResponse }) {
             <div className="chart-wrap">
               <ResponsiveContainer width="100%" height={240}>
                 <LineChart data={ts} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
                   <XAxis dataKey="month" tickFormatter={(v) => formatMonth(String(v))}
-                    tick={{ fontSize: 11, fill: "#8B95A1" }} axisLine={false} tickLine={false} />
-                  <YAxis tickFormatter={(v) => formatKrwShort(Number(v))}
-                    tick={{ fontSize: 11, fill: "#8B95A1" }} axisLine={false} tickLine={false} width={64} />
+                    tick={{ fontSize: 11, fill: "#8C98AD" }} axisLine={false} tickLine={false} />
+                  <YAxis tickFormatter={(v) => fmtShortAxis(Number(v))}
+                    tick={{ fontSize: 11, fill: "#8C98AD" }} axisLine={false} tickLine={false} width={64} />
                   <Tooltip content={<ChartTooltip />} />
-                  <Line type="monotone" dataKey="assets" name="자산" stroke="#3182F6" strokeWidth={2.5} dot={{ r: 3 }} />
-                  <Line type="monotone" dataKey="liab" name="부채" stroke="#F04452" strokeWidth={2} dot={{ r: 3 }} />
-                  <Line type="monotone" dataKey="equity" name="자본" stroke="#03B26C" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="assets" name="자산" stroke="#4F8CFF" strokeWidth={2.5} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="liab" name="부채" stroke="#FF6B6B" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="equity" name="자본" stroke="#18C98F" strokeWidth={2} dot={{ r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -513,12 +887,13 @@ function DetailContent({ detail }: { detail: InstitutionDetailResponse }) {
             <div className="chart-wrap">
               <ResponsiveContainer width="100%" height={200}>
                 <BarChart data={ts} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
                   <XAxis dataKey="month" tickFormatter={(v) => formatMonth(String(v))}
-                    tick={{ fontSize: 11, fill: "#8B95A1" }} axisLine={false} tickLine={false} />
-                  <YAxis tickFormatter={(v) => formatKrwShort(Number(v))}
-                    tick={{ fontSize: 11, fill: "#8B95A1" }} axisLine={false} tickLine={false} width={64} />
+                    tick={{ fontSize: 11, fill: "#8C98AD" }} axisLine={false} tickLine={false} />
+                  <YAxis tickFormatter={(v) => fmtShortAxis(Number(v))}
+                    tick={{ fontSize: 11, fill: "#8C98AD" }} axisLine={false} tickLine={false} width={64} />
                   <Tooltip content={<ChartTooltip />} />
-                  <Bar dataKey="netIncome" name="당기순이익" fill="#3182F6" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="netIncome" name="당기순이익" fill="#5C7CFA" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -545,10 +920,10 @@ function DetailContent({ detail }: { detail: InstitutionDetailResponse }) {
 
 function CompareContent({ rows }: { rows: DashboardRow[] }) {
   const metrics = [
-    { key: "SQ003:A", label: "자산총계", fmt: formatKrw },
-    { key: "SQ004:A4", label: "부채총계", fmt: formatKrw },
-    { key: "SQ004:AA", label: "자본총계", fmt: formatKrw },
-    { key: "SQ005:A", label: "당기순이익", fmt: formatKrw },
+    { key: "SQ003:A", label: "자산총계", fmt: fmtKrw },
+    { key: "SQ004:A4", label: "부채총계", fmt: fmtKrw },
+    { key: "SQ004:AA", label: "자본총계", fmt: fmtKrw },
+    { key: "SQ005:A", label: "당기순이익", fmt: fmtKrw },
     { key: "SQ008:C", label: "ROA", fmt: (v: any) => formatPercent(v, 2) },
     { key: "SQ008:D", label: "ROE", fmt: (v: any) => formatPercent(v, 2) },
     { key: "SQ009:C", label: "예대율", fmt: (v: any) => formatPercent(v) },
@@ -573,7 +948,7 @@ function CompareContent({ rows }: { rows: DashboardRow[] }) {
             <div className="compare-bars">
               {rows.map((r, i) => {
                 const v = valueOf(r, m.key);
-                const pct = v == null ? 0 : Math.abs(v) / max * 100;
+                const pct = v == null ? 0 : (Math.abs(v) / max) * 100;
                 return (
                   <div key={r.finance_cd} className="compare-bar-line">
                     <div className="compare-bar-track">
@@ -610,7 +985,7 @@ function ChartTooltip({ active, payload, label }: any) {
         <div key={p.name} className="chart-tooltip-row">
           <span className="chart-tooltip-dot" style={{ background: p.color }} />
           <span className="chart-tooltip-name">{p.name}</span>
-          <span className="chart-tooltip-value">{formatKrw(p.value)}</span>
+          <span className="chart-tooltip-value">{fmtKrw(p.value)}</span>
         </div>
       ))}
     </div>
