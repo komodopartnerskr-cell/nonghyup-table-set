@@ -34,13 +34,13 @@ const CACHE_TTL_MS = 1000 * 60 * 60;
 const SW_INK = "#172B4D";
 const SW_INK_SOFT = "#718096";
 const SW_SAND = "#E7EDF5";
-const SW_SAGE = "#5AA7FF";
-const SW_SAGE_DEEP = "#165DFF";
+const SW_SAGE = "#78B99A";
+const SW_SAGE_DEEP = "#167A52";
 const SW_TERRA = "#FF7A59";
 const SW_TERRA_DEEP = "#E55353";
 const SW_DUSK = "#FFF1EF";
-const COMPARE_COLORS = ["#165DFF", "#00A88F", "#7C5CFC"];
-const TIER_COLORS = ["#165DFF", "#27B7F5", "#7C5CFC", "#A9B7CA"];
+const COMPARE_COLORS = ["#167A52", "#43A77B", "#8A75C8"];
+const TIER_COLORS = ["#167A52", "#43A77B", "#A8C96D", "#A9B7CA"];
 
 const UNIT_TO_WON = 1;
 
@@ -665,7 +665,7 @@ export default function App() {
                           <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} vertical={false} />
                           <XAxis dataKey="name" tick={{ fontSize: 12, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                           <YAxis tickFormatter={(v) => fmtEokAxis(Number(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={56} />
-                          <Tooltip cursor={{ fill: "rgba(22, 93, 255, 0.08)" }} content={({ active, payload }) => {
+                          <Tooltip cursor={{ fill: "rgba(22, 122, 82, 0.08)" }} content={({ active, payload }) => {
                             if (!active || !payload?.length) return null;
                             const d = payload[0].payload;
                             return <div className="chart-tooltip"><div className="chart-tooltip-label">{d.fullLabel}</div><div className="chart-tooltip-row"><span className="chart-tooltip-name">자산 합계</span><span className="chart-tooltip-value">{fmtEokAxis(d.assetsEok)}</span></div><div className="chart-tooltip-row"><span className="chart-tooltip-name">조합 수</span><span className="chart-tooltip-value">{fmtNumber(d.count)}개</span></div></div>;
@@ -685,13 +685,13 @@ export default function App() {
                           <XAxis dataKey="name" tick={{ fontSize: 12, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                           <YAxis tickFormatter={(v) => fmtEokAxis(Number(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={56} />
                           <Tooltip
-                            cursor={{ fill: "rgba(22, 93, 255, 0.08)" }}
+                            cursor={{ fill: "rgba(22, 122, 82, 0.08)" }}
                             formatter={(v: any) => [fmtEokAxis(Number(v)), "금액"]}
                             contentStyle={DARK_TOOLTIP_STYLE}
                             itemStyle={DARK_TOOLTIP_ITEM}
                             labelStyle={DARK_TOOLTIP_LABEL}
                           />
-                          <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={44}><Cell fill="#165DFF" /><Cell fill="#00A88F" /><Cell fill="#7C5CFC" /></Bar>
+                          <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={44}><Cell fill="#167A52" /><Cell fill="#00A88F" /><Cell fill="#7C5CFC" /></Bar>
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -705,13 +705,13 @@ export default function App() {
                           <XAxis type="number" tickFormatter={(v) => fmtEokAxis(Number(v))} tick={{ fontSize: 10, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                           <YAxis type="category" dataKey="name" width={40} tick={{ fontSize: 12, fill: SW_INK }} axisLine={false} tickLine={false} />
                           <Tooltip
-                            cursor={{ fill: "rgba(22, 93, 255, 0.08)" }}
+                            cursor={{ fill: "rgba(22, 122, 82, 0.08)" }}
                             formatter={(v: any) => [fmtEokAxis(Number(v)), "자산"]}
                             contentStyle={DARK_TOOLTIP_STYLE}
                             itemStyle={DARK_TOOLTIP_ITEM}
                             labelStyle={DARK_TOOLTIP_LABEL}
                           />
-                          <Bar dataKey="assetsEok" fill="#165DFF" radius={[0, 4, 4, 0]} barSize={16} />
+                          <Bar dataKey="assetsEok" fill="#167A52" radius={[0, 4, 4, 0]} barSize={16} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -1422,7 +1422,7 @@ function DetailContent({
                 <PolarAngleAxis dataKey="metric" tick={{ fontSize: 11, fill: SW_INK }} />
                 <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
                 <Radar name="권역 평균" dataKey="avg" stroke="#A9B7CA" strokeDasharray="4 4" fill="#A9B7CA" fillOpacity={0.08} />
-                <Radar name="해당 조합" dataKey="score" stroke="#165DFF" fill="#5AA7FF" fillOpacity={0.34} />
+                <Radar name="해당 조합" dataKey="score" stroke="#167A52" fill="#5AA7FF" fillOpacity={0.34} />
                 <Tooltip contentStyle={DARK_TOOLTIP_STYLE} itemStyle={DARK_TOOLTIP_ITEM} labelStyle={DARK_TOOLTIP_LABEL} />
               </RadarChart>
             </ResponsiveContainer>
@@ -1449,7 +1449,7 @@ function DetailContent({
                 <YAxis tick={{ fontSize: 10, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={28} />
                 <Tooltip contentStyle={DARK_TOOLTIP_STYLE} itemStyle={DARK_TOOLTIP_ITEM} labelStyle={DARK_TOOLTIP_LABEL} formatter={(v: any) => [`${v}개 조합`, "분포"]} />
                 <Bar dataKey="count" radius={[3, 3, 0, 0]}>
-                  {histogram.buckets.map((b, i) => <Cell key={i} fill={b.hasTarget ? "#165DFF" : "#DCE6F3"} />)}
+                  {histogram.buckets.map((b, i) => <Cell key={i} fill={b.hasTarget ? "#167A52" : "#DCE6F3"} />)}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
@@ -1480,7 +1480,7 @@ function DetailContent({
                   <XAxis dataKey="month" tickFormatter={(v) => formatMonth(String(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => fmtShortAxis(Number(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={64} />
                   <Tooltip content={<ChartTooltip />} />
-                  <Line type="monotone" dataKey="assets" name="자산" stroke="#165DFF" strokeWidth={2.8} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="assets" name="자산" stroke="#167A52" strokeWidth={2.8} dot={{ r: 3 }} />
                   <Line type="monotone" dataKey="liab" name="부채" stroke="#00A88F" strokeWidth={2.2} dot={{ r: 3 }} />
                   <Line type="monotone" dataKey="equity" name="자본" stroke="#7C5CFC" strokeWidth={2.2} dot={{ r: 3 }} />
                 </LineChart>
@@ -1496,7 +1496,7 @@ function DetailContent({
                   <XAxis dataKey="month" tickFormatter={(v) => formatMonth(String(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => fmtShortAxis(Number(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={64} />
                   <Tooltip content={<ChartTooltip />} />
-                  <Bar dataKey="netIncome" name="당기순이익" fill="#165DFF" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="netIncome" name="당기순이익" fill="#167A52" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -1525,7 +1525,7 @@ function DetailContent({
               <YAxis tick={{ fontSize: 10, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={44} />
               <Tooltip contentStyle={DARK_TOOLTIP_STYLE} itemStyle={DARK_TOOLTIP_ITEM} labelStyle={DARK_TOOLTIP_LABEL} />
               <Bar dataKey="현재" fill="#A9B7CA" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="시뮬레이션" fill="#165DFF" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="시뮬레이션" fill="#167A52" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
