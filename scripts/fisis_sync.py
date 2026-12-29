@@ -16,30 +16,23 @@ def local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 def xml_rows(raw: bytes) -> list[dict]:
-    # 1) XML 선언에서 인코딩 추출 (예: encoding="euc-kr" 또는 encoding="EUC-KR")
     enc_match = re.search(rb'encoding=["\']([^"\']+)["\']', raw[:200])
     if enc_match:
         encoding = enc_match.group(1).decode("ascii", errors="ignore").strip()
     else:
         encoding = "utf-8"
-
-    # 2) 해당 인코딩으로 디코딩 (EUC-KR/CP949 모두 처리)
     try:
         text = raw.decode(encoding, errors="replace")
     except LookupError:
         text = raw.decode("utf-8", errors="replace")
-
-    # 3) XML 선언 제거 — ElementTree가 인코딩을 다시 해석하지 않도록
     text = re.sub(r'<\?xml[^>]*\?>', '', text, count=1)
 
-    # 4) UTF-8 문자열로 파싱
     root = ET.fromstring(text)
-    # ... 이하 기존 코드 그대로 유지
-    # FISIS error envelope: surface the original error instead of silently returning no data.
     code = next((e.text for e in root.iter() if local(e.tag).lower() in {"errcd", "errorcode"} and e.text), None)
     msg = next((e.text for e in root.iter() if local(e.tag).lower() in {"errormsg", "errmsg", "message"} and e.text), None)
     if code and code not in {"000", "0"}:
         raise RuntimeError(f"FISIS error {code}: {msg or 'no message'}")
+
     rows = []
     for node in root.iter():
         children = list(node)
@@ -49,7 +42,6 @@ def xml_rows(raw: bytes) -> list[dict]:
             row = {local(c.tag): (c.text or "").strip() for c in children if not list(c)}
             if row:
                 rows.append(row)
-    # Deduplicate nested/repeated candidates.
     seen, out = set(), []
     for row in rows:
         sig = json.dumps(row, ensure_ascii=False, sort_keys=True)
@@ -88,83 +80,100 @@ def main():
     ap.add_argument("--start-quarter", default="202201")
     ap.add_argument("--end-quarter", default="202612")
     ap.add_argument("--delay", type=float, default=0.35)
-    ap.add_argument("--import-url", help="Cloudflare Pages /api/import URL (optional)")
+    ap.add_argument("--import-url", help="(미사용) /api/import URL")
     args = ap.parse_args()
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
 
+    # [1/4] companySearch (partDiv=Q: 농업협동조합)
     companies, raw = call("companySearch", {"partDiv": "Q"})
-    save(out/"company_search.json", companies)
-    (out/"company_search.xml").write_text(raw, encoding="utf-8")
+    save(out / "company_search.json", companies)
+    (out / "company_search.xml").write_text(raw, encoding="utf-8")
     print(f"[1/4] companySearch rows={len(companies)}")
-    # The sector/category fields vary by API schema/version. Preserve the full catalog
-    # and only auto-suggest candidates; never silently assume all returned institutions are co-ops.
+
     candidates = [r for r in companies if "농업협동조합" in " ".join(r.values()) or "농협" in " ".join(r.values())]
-    save(out/"nonghyup_candidates_review.json", candidates)
-    print(f"      농협 명칭 후보={len(candidates)}; finance_cd와 권역 필드를 확인해 선별하세요.")
+    save(out / "nonghyup_candidates_review.json", candidates)
+    print(f"      농협 명칭 후보={len(candidates)}")
 
     if not args.finance_codes or not args.metrics:
         print("[2/4] 목록/계정 메타데이터 확인을 위해 finance-codes 및 metrics 설정 후 재실행하세요.")
         return
+
     finance_codes = json.loads(Path(args.finance_codes).read_text(encoding="utf-8"))
     metrics = json.loads(Path(args.metrics).read_text(encoding="utf-8"))
-    # Catalog response is retained per selected institution to discover the correct list_no/account_cd.
-    catalogs = {}
-    for idx, finance_cd in enumerate(finance_codes, 1):
-        rows, xml = call("statisticsListSearch", {"lrgDiv": "Q"})
-        catalogs[finance_cd] = rows
-        (out/f"statistics_{finance_cd}.xml").write_text(xml, encoding="utf-8")
-        print(f"[2/4] statistics {idx}/{len(finance_codes)} {finance_cd}: {len(rows)} tables")
-        time.sleep(args.delay)
-    save(out/"statistics_catalogs.json", catalogs)
+    print(f"      finance_codes={len(finance_codes)}, metrics={len(metrics)}")
 
-    # Fetch account catalogs once per unique list number; retain raw metadata.
+    # [2/4] statisticsListSearch: lrgDiv=Q 한 번만 호출
+    rows, xml = call("statisticsListSearch", {"lrgDiv": "Q"})
+    save(out / "statistics_catalog_Q.json", rows)
+    (out / "statistics_catalog_Q.xml").write_text(xml, encoding="utf-8")
+    print(f"[2/4] statistics catalog: {len(rows)} tables")
+
+    # [3/4] accountListSearch: metrics에 쓰인 list_no만
     list_nos = sorted({m["list_no"] for m in metrics})
     accounts = {}
     for idx, list_no in enumerate(list_nos, 1):
         rows, xml = call("accountListSearch", {"listNo": list_no})
         accounts[list_no] = rows
-        (out/f"accounts_{list_no}.xml").write_text(xml, encoding="utf-8")
+        (out / f"accounts_{list_no}.json").write_text(
+            json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         print(f"[3/4] accounts {idx}/{len(list_nos)} {list_no}: {len(rows)} accounts")
         time.sleep(args.delay)
-    save(out/"account_catalogs.json", accounts)
+    save(out / "account_catalogs.json", accounts)
 
-    # Download selected accounts for every coop for annual and quarterly terms.
+    # [4/4] statisticsInfoSearch: list_no×term 단위로 한 번에 (전체 계정 받아서 필터)
+    metrics_by_list: dict[str, list[dict]] = {}
+    for m in metrics:
+        metrics_by_list.setdefault(m["list_no"], []).append(m)
+
     observations, failures = [], []
+    total = len(finance_codes)
     for ci, finance_cd in enumerate(finance_codes, 1):
-        for metric in metrics:
+        for list_no, mlist in metrics_by_list.items():
             for term, start, end in (("Y", args.start_annual, args.end_annual),
                                      ("Q", args.start_quarter, args.end_quarter)):
-                params = {"financeCd": finance_cd, "listNo": metric["list_no"],
+                params = {"financeCd": finance_cd, "listNo": list_no,
                           "term": term, "startBaseMm": start, "endBaseMm": end}
                 try:
                     rows, _ = call("statisticsInfoSearch", params)
                     for row in rows:
                         row_account = pick(row, "accountCd", "account_cd")
-                        if row_account and row_account != metric["account_cd"]:
+                        if not row_account:
+                            continue
+                        matching = [m for m in mlist if m["account_cd"] == row_account]
+                        if not matching:
                             continue
                         month = pick(row, "baseMonth", "baseMm", "base_month", "date")
-                        value_field = metric.get("value_field", "a")
-                        raw_value = pick(row, value_field)
-                        # Preserve the raw row and only coerce numeric values conservatively.
-                        numeric = None
-                        candidate = raw_value.replace(",", "")
-                        if candidate and re.fullmatch(r"-?\d+(?:\.\d+)?", candidate):
-                            numeric = float(candidate)
-                        observations.append({
-                            "finance_cd": finance_cd, "list_no": metric["list_no"],
-                            "account_cd": metric["account_cd"], "term": term,
-                            "base_month": month, "value": numeric,
-                            "raw_value": raw_value, "unit": metric.get("unit"),
-                            "source_payload": json.dumps(row, ensure_ascii=False)
-                        })
+                        for metric in matching:
+                            value_field = metric.get("value_field", "a")
+                            raw_value = pick(row, value_field)
+                            numeric = None
+                            candidate = raw_value.replace(",", "")
+                            if candidate and re.fullmatch(r"-?\d+(?:\.\d+)?", candidate):
+                                numeric = float(candidate)
+                            observations.append({
+                                "finance_cd": finance_cd,
+                                "list_no": list_no,
+                                "account_cd": metric["account_cd"],
+                                "term": term,
+                                "base_month": month,
+                                "value": numeric,
+                                "raw_value": raw_value,
+                                "unit": metric.get("unit"),
+                                "source_payload": json.dumps(row, ensure_ascii=False),
+                            })
                 except Exception as exc:
-                    failures.append({"finance_cd":finance_cd,"metric":metric,"term":term,"error":str(exc)})
+                    failures.append({
+                        "finance_cd": finance_cd, "list_no": list_no,
+                        "term": term, "error": str(exc),
+                    })
                 time.sleep(args.delay)
-        print(f"[4/4] data {ci}/{len(finance_codes)} {finance_cd}")
-    save(out/"observations.json", observations)
-    save(out/"failures.json", failures)
+        if ci % 10 == 0 or ci == total:
+            print(f"[4/4] {ci}/{total} {finance_cd} | obs={len(observations)} fail={len(failures)}")
+
+    save(out / "observations.json", observations)
+    save(out / "failures.json", failures)
     print(f"완료: observations={len(observations)}, failures={len(failures)}")
-    print("주의: 원본 XML/계정 컬럼 정의를 확인해 값 열과 base_month를 검증한 뒤 D1에 적재하세요.")
 
 if __name__ == "__main__":
     try: main()
