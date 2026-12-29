@@ -486,15 +486,29 @@ export default function App() {
       </header>
 
       <main className="container">
-        <div className="hero-title-row fade-up">
-          <span className="eyebrow">Regional Cooperative Finance</span>
-          <h1>전국 지역농협 금융 대시보드</h1>
-          <p className="hero-sub">
-            {region === "ALL"
-              ? `전국 ${fmtNumber(data?.institutions.length ?? 0)}개 조합의 자산·부채·자본 및 수익성 현황`
-              : `${region} 권역 ${fmtNumber(activeRows.length)}개 조합 필터 적용 중`}
-          </p>
-        </div>
+        <section className="hero-title-row hero-banner fade-up">
+          <div className="hero-copy">
+            <span className="eyebrow">COOP INSIGHT · REGIONAL FINANCE INTELLIGENCE</span>
+            <h1>숫자로 읽는 지역농협의 오늘</h1>
+            <p className="hero-sub">
+              {region === "ALL"
+                ? `전국 ${fmtNumber(data?.institutions.length ?? 0)}개 조합의 자산·부채·자본 및 수익성 현황을 한눈에`
+                : `${region} 권역 ${fmtNumber(activeRows.length)}개 조합을 분석하고 있습니다`}
+            </p>
+            <div className="hero-actions">
+              <button className="hero-action primary" onClick={() => setTab("analytics")}>재무 분석 시작 <span>↗</span></button>
+              <button className="hero-action secondary" onClick={() => setTab("directory")}>조합 찾아보기 <span>→</span></button>
+              <button className="hero-action ghost" onClick={() => setTab("risk")}>리스크 모니터링 <span>⌁</span></button>
+            </div>
+          </div>
+          <div className="hero-orbit" aria-hidden="true">
+            <div className="orbit-ring ring-one" />
+            <div className="orbit-ring ring-two" />
+            <div className="orbit-core"><span>CI</span><small>INSIGHT</small></div>
+            <i className="orbit-dot dot-one" /><i className="orbit-dot dot-two" /><i className="orbit-dot dot-three" />
+          </div>
+          <div className="hero-footnote"><span className="live-pulse" /> LIVE DATA VIEW <span className="hero-footnote-divider">/</span> 전국 단위 금융 데이터</div>
+        </section>
 
         {error && <div className="error-banner">데이터를 불러오지 못했습니다. {error}</div>}
         {loading && <div className="loading-view"><div className="loader" /><div>데이터를 불러오는 중...</div></div>}
