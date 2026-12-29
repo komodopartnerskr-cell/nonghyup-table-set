@@ -20,7 +20,7 @@ import {
 } from "./lib";
 
 type SortKey = "assets" | "liabilityRatio" | "netIncome" | "npl" | "ldr" | "name";
-type ViewTab = "overview" | "analytics" | "risk" | "directory";
+type ViewTab = "overview" | "analytics" | "risk" | "benchmark" | "regional" | "merger" | "data" | "directory";
 type QuickFilter = "ALL" | "LOSS" | "HIGH_DEBT" | "MEGA" | "HIGH_LDR";
 type KpiKey = "count" | "assets" | "liabRatio" | "netIncome";
 type CompareTab = "compare" | "merger";
@@ -96,6 +96,16 @@ function calcScore(values: number[], target: number | null | undefined, invert =
   const below = values.filter((v) => v < target).length;
   const pct = Math.round((below / values.length) * 100);
   return Math.max(5, Math.min(100, invert ? 100 - pct : pct));
+}
+function percentileScore(values: number[], target: number | null, lowerIsBetter = false): number | null {
+  if (target == null || !Number.isFinite(target) || !values.length) return null;
+  return Math.round((values.filter((v) => lowerIsBetter ? v > target : v < target).length / values.length) * 100);
+}
+function assetTier(value: number): string {
+  if (value >= 10000) return "초대형";
+  if (value >= 5000) return "대형";
+  if (value >= 2000) return "중형";
+  return "소형";
 }
 
 const VALID_REGIONS = [
@@ -277,8 +287,11 @@ export default function App() {
         eqEok: Math.max(toEok(eq), 1),
         niEok: toEok(ni),
         roa,
+        roe: valueOf(r, "SQ008:D"),
         npl,
         debtRatio,
+        ldr: valueOf(r, "SQ009:C"),
+        city: r.city_name || "",
         mult,
       };
     });
@@ -366,6 +379,57 @@ export default function App() {
   const topNplRows = useMemo(() => [...activeRows].filter((r) => valueOf(r, "SQ007:C") != null).sort((a, b) => (valueOf(b, "SQ007:C") ?? 0) - (valueOf(a, "SQ007:C") ?? 0)).slice(0, 8), [activeRows]);
   const topDebtRows = useMemo(() => [...activeRows].filter((r) => calcLiabilityRatio(r) != null).sort((a, b) => (calcLiabilityRatio(b) ?? 0) - (calcLiabilityRatio(a) ?? 0)).slice(0, 8), [activeRows]);
   const worstLossRows = useMemo(() => [...activeRows].filter((r) => (valueOf(r, "SQ005:A") ?? 0) < 0).sort((a, b) => (valueOf(a, "SQ005:A") ?? 0) - (valueOf(b, "SQ005:A") ?? 0)).slice(0, 8), [activeRows]);
+  const benchmarkRows = useMemo(() => analyticsPoints.map((p) => {
+    const peers = analyticsPoints.filter((x) => assetTier(x.assetsEok) === assetTier(p.assetsEok));
+    const scores = [
+      percentileScore(peers.map((x) => x.roa).filter((v): v is number => v != null), p.roa),
+      percentileScore(peers.map((x) => x.roe).filter((v): v is number => v != null), p.roe),
+      percentileScore(peers.map((x) => x.npl).filter((v): v is number => v != null), p.npl, true),
+      percentileScore(peers.map((x) => x.debtRatio).filter((v): v is number => v != null), p.debtRatio, true),
+    ].filter((v): v is number => v != null);
+    return { ...p, tier: assetTier(p.assetsEok), score: scores.length ? Math.round(scores.reduce((a,b)=>a+b,0)/scores.length) : null };
+  }).sort((a,b)=>(b.score ?? -1)-(a.score ?? -1)), [analyticsPoints]);
+
+  const riskRows = useMemo(() => analyticsPoints.map((p) => {
+    const flags: string[] = []; let score = 0;
+    if (p.niEok < 0) { flags.push("당기순손실"); score += 30; }
+    if (p.roa != null && p.roa < 0) { flags.push("ROA 음수"); score += 20; }
+    if (p.npl != null && p.npl >= 3) { flags.push("NPL 3% 이상"); score += 20; }
+    if (p.debtRatio != null && p.debtRatio >= 1500) { flags.push("부채비율 1,500% 이상"); score += 15; }
+    if (p.ldr != null && p.ldr >= 100) { flags.push("예대율 100% 이상"); score += 15; }
+    return { ...p, score, flags, level: score >= 60 ? "집중" : score >= 30 ? "주의" : "관찰" };
+  }).filter((p)=>p.score>0).sort((a,b)=>b.score-a.score || (a.roa ?? 0)-(b.roa ?? 0)), [analyticsPoints]);
+
+  const regionalAnalysis = useMemo(() => {
+    if (!data) return [];
+    return regionStats.map((r) => {
+      const rows=data.institutions.filter((x)=>normalizeRegion(x.region_name)===r.name);
+      const average=(key:string)=>{const vals=rows.map((x)=>valueOf(x,key)).filter((v):v is number=>v!=null);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;};
+      const losses=rows.filter((x)=>(valueOf(x,"SQ005:A")??0)<0).length;
+      return {...r,avgRoa:average("SQ008:C"),avgRoe:average("SQ008:D"),avgNpl:average("SQ007:C"),lossCount:losses,lossRate:rows.length?losses/rows.length*100:0};
+    }).sort((a,b)=>b.assets-a.assets);
+  },[data,regionStats]);
+
+  const concentration = useMemo(() => {
+    const total=regionStats.reduce((s,r)=>s+r.assets,0);
+    const top3=[...regionStats].sort((a,b)=>b.assets-a.assets).slice(0,3).reduce((s,r)=>s+r.assets,0);
+    return {top3Share:total?top3/total*100:0,hhi:total?regionStats.reduce((s,r)=>s+Math.pow(r.assets/total*100,2),0):0};
+  },[regionStats]);
+
+  const mergerCandidates = useMemo(() => {
+    if (!data) return [];
+    const groups=new Map<string,DashboardRow[]>();
+    for(const row of data.institutions){const city=(row.city_name||"").trim(),reg=normalizeRegion(row.region_name);if(!city||!reg)continue;const key=reg+"|"+city;const group=groups.get(key)||[];group.push(row);groups.set(key,group);}
+    const pairs:{a:DashboardRow;b:DashboardRow;score:number;city:string;region:string;assets:number;ni:number}[]=[];
+    for(const [key,rows] of groups){if(rows.length<2)continue;const parts=key.split("|"),reg=parts[0],city=parts.slice(1).join("|");for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){const a=rows[i],b=rows[j],aa=valueOf(a,"SQ003:A")??0,ba=valueOf(b,"SQ003:A")??0;if(aa<=0||ba<=0)continue;pairs.push({a,b,score:Math.round(Math.min(aa,ba)/Math.max(aa,ba)*100),city,region:reg,assets:aa+ba,ni:(valueOf(a,"SQ005:A")??0)+(valueOf(b,"SQ005:A")??0)});}}
+    return pairs.sort((a,b)=>b.score-a.score).slice(0,12);
+  },[data]);
+
+  const dataQuality = useMemo(() => [
+    {key:"SQ003:A",label:"자산총계"},{key:"SQ004:A4",label:"부채총계"},{key:"SQ004:AA",label:"자본총계"},{key:"SQ005:A",label:"당기순이익"},
+    {key:"SQ008:C",label:"ROA"},{key:"SQ008:D",label:"ROE"},{key:"SQ009:C",label:"예대율"},{key:"SQ007:C",label:"고정이하여신비율"}
+  ].map((m)=>{const available=activeRows.filter((r)=>valueOf(r,m.key)!=null).length;const months=activeRows.map((r)=>r.metrics[m.key]?.base_month).filter((v):v is string=>Boolean(v)).sort();return {...m,available,missing:activeRows.length-available,coverage:activeRows.length?available/activeRows.length*100:0,latest:months.at(-1)??"—"};}),[activeRows]);
+
 
   const structureStats = useMemo(() => {
     if (!summary) return [];
@@ -476,6 +540,10 @@ export default function App() {
             <button className={`nav-tab ${tab === "overview" ? "active" : ""}`} onClick={() => setTab("overview")}>전국 현황</button>
             <button className={`nav-tab ${tab === "analytics" ? "active" : ""}`} onClick={() => setTab("analytics")}>재무 분석</button>
             <button className={`nav-tab ${tab === "risk" ? "active" : ""}`} onClick={() => setTab("risk")}>건전성·리스크</button>
+            <button className={`nav-tab ${tab === "benchmark" ? "active" : ""}`} onClick={() => setTab("benchmark")}>상대평가</button>
+            <button className={`nav-tab ${tab === "regional" ? "active" : ""}`} onClick={() => setTab("regional")}>지역분석</button>
+            <button className={`nav-tab ${tab === "merger" ? "active" : ""}`} onClick={() => setTab("merger")}>합병 후보</button>
+            <button className={`nav-tab ${tab === "data" ? "active" : ""}`} onClick={() => setTab("data")}>데이터센터</button>
             <button className={`nav-tab ${tab === "directory" ? "active" : ""}`} onClick={() => setTab("directory")}>농협 목록</button>
           </nav>
           <div className="top-actions">
