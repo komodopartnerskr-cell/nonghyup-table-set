@@ -22,20 +22,22 @@ type ViewTab = "overview" | "directory";
 
 const PAGE_SIZE = 30;
 
-/* Coinbase Design System Palette */
+/* Coinbase White Design System Palette */
 const CB_BLUE = "#0052FF";
-const CB_BLUE_DIM = "#2A3548";
-const CB_UP = "#05B169";
+const CB_BLUE_DIM = "#CBD5E1";
+const CB_UP = "#098551";
 const CB_DOWN = "#CF202F";
+const CB_GRID = "#E5E7EB";
+const CB_TICK = "#5B616E";
+const CB_TEXT = "#0A0B0D";
 const COMPARE_COLORS = [CB_BLUE, CB_UP, CB_DOWN];
+const TIER_COLORS = ["#0052FF", "#3B7BFF", "#7AA6FF", "#CBD5E1"];
 
 /**
- * 원본 DB 값의 1단위가 실제 몇 '원'인지 지정합니다.
- * - 원본이 '천원' 단위면: 1000 (기존 코드 assets / 100000 = 억원 기준)
- * - 원본이 '백만원' 단위면: 1000000
- * - 원본이 '원' 단위면: 1
+ * 원본 DB/API 값의 1단위가 실제 몇 '원'인지 지정합니다.
+ * - worker.ts에서 이미 '원' 단위로 내려오므로: 1
  */
-const UNIT_TO_WON = 1000;
+const UNIT_TO_WON = 1;
 
 function toWon(v: number | null | undefined): number | null {
   if (v == null || !Number.isFinite(v)) return null;
@@ -87,6 +89,14 @@ function fmtShortAxis(v: number): string {
   if (abs >= 100_000_000) return `${sign}${fmtNumber(abs / 100_000_000, 0)}억`;
   return `${sign}${fmtNumber(abs, 0)}`;
 }
+
+const LIGHT_TOOLTIP_STYLE = {
+  background: "#FFFFFF",
+  border: "1px solid #E5E7EB",
+  borderRadius: 10,
+  color: CB_TEXT,
+  boxShadow: "0 4px 12px rgba(10, 11, 13, 0.08)",
+};
 
 export default function App() {
   const [data, setData] = useState<DashboardResponse | null>(null);
@@ -380,6 +390,7 @@ export default function App() {
                         const maxRegNi = Math.max(...regionStats.map((x) => Math.max(x.netIncome, 0)), 1);
                         const ratio = Math.max(0, Math.min(1, item.netIncome / maxRegNi));
                         const shortName = item.name.replace(/특별자치도|특별자치시|광역시|특별시|도$/g, "");
+                        const isDarkText = item.netIncome >= 0 && ratio < 0.45;
                         return (
                           <button
                             key={item.name}
@@ -387,8 +398,9 @@ export default function App() {
                             style={{
                               backgroundColor:
                                 item.netIncome < 0
-                                  ? "rgba(207, 32, 47, 0.38)"
-                                  : `rgba(0, 82, 255, ${0.16 + ratio * 0.80})`,
+                                  ? "rgba(207, 32, 47, 0.14)"
+                                  : `rgba(0, 82, 255, ${0.10 + ratio * 0.85})`,
+                              color: item.netIncome < 0 ? CB_DOWN : isDarkText ? CB_TEXT : "#FFFFFF",
                             }}
                             onClick={() => setRegion(region === item.name ? "ALL" : item.name)}
                             title={`${item.name} · 순이익 ${fmtEok(item.netIncome)} (${fmtNumber(item.count)}개)`}
@@ -413,22 +425,22 @@ export default function App() {
                     <div className="chart-box">
                       <ResponsiveContainer width="100%" height={230}>
                         <BarChart data={tierStats} margin={{ top: 14, right: 8, left: 0, bottom: 4 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                          <CartesianGrid strokeDasharray="3 3" stroke={CB_GRID} vertical={false} />
                           <XAxis
                             dataKey="name"
-                            tick={{ fontSize: 12, fill: "#A8ACB3" }}
+                            tick={{ fontSize: 12, fill: CB_TICK }}
                             axisLine={false}
                             tickLine={false}
                           />
                           <YAxis
                             tickFormatter={(v) => fmtNumber(Number(v))}
-                            tick={{ fontSize: 11, fill: "#7C828A" }}
+                            tick={{ fontSize: 11, fill: CB_TICK }}
                             axisLine={false}
                             tickLine={false}
                             width={68}
                           />
                           <Tooltip
-                            cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                            cursor={{ fill: "rgba(0, 82, 255, 0.05)" }}
                             content={({ active, payload }) => {
                               if (!active || !payload?.length) return null;
                               const d = payload[0].payload;
@@ -449,7 +461,7 @@ export default function App() {
                           />
                           <Bar dataKey="assetsEok" radius={[8, 8, 0, 0]} barSize={36}>
                             {tierStats.map((_, i) => (
-                              <Cell key={i} fill={i === 0 ? CB_BLUE : i === 1 ? "#1D44A8" : i === 2 ? "#1F2E5C" : "#1E222B"} />
+                              <Cell key={i} fill={TIER_COLORS[i] ?? CB_BLUE_DIM} />
                             ))}
                           </Bar>
                         </BarChart>
@@ -567,29 +579,24 @@ export default function App() {
                     <div className="chart-box">
                       <ResponsiveContainer width="100%" height={230}>
                         <BarChart data={structureStats} margin={{ top: 14, right: 8, left: 0, bottom: 4 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                          <CartesianGrid strokeDasharray="3 3" stroke={CB_GRID} vertical={false} />
                           <XAxis
                             dataKey="name"
-                            tick={{ fontSize: 12, fill: "#A8ACB3" }}
+                            tick={{ fontSize: 12, fill: CB_TICK }}
                             axisLine={false}
                             tickLine={false}
                           />
                           <YAxis
                             tickFormatter={(v) => fmtNumber(Number(v))}
-                            tick={{ fontSize: 11, fill: "#7C828A" }}
+                            tick={{ fontSize: 11, fill: CB_TICK }}
                             axisLine={false}
                             tickLine={false}
                             width={68}
                           />
                           <Tooltip
-                            cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                            cursor={{ fill: "rgba(0, 82, 255, 0.05)" }}
                             formatter={(v: any) => [`${fmtNumber(Number(v))}억원`, "금액"]}
-                            contentStyle={{
-                              background: "#0A0B0D",
-                              border: "1px solid rgba(255,255,255,0.14)",
-                              borderRadius: 12,
-                              color: "#FFFFFF",
-                            }}
+                            contentStyle={LIGHT_TOOLTIP_STYLE}
                           />
                           <Bar dataKey="value" radius={[8, 8, 0, 0]} barSize={44}>
                             <Cell fill={CB_BLUE} />
@@ -623,7 +630,7 @@ export default function App() {
                           <XAxis
                             type="number"
                             tickFormatter={(v) => fmtNumber(Number(v))}
-                            tick={{ fontSize: 10, fill: "#7C828A" }}
+                            tick={{ fontSize: 10, fill: CB_TICK }}
                             axisLine={false}
                             tickLine={false}
                           />
@@ -631,19 +638,14 @@ export default function App() {
                             type="category"
                             dataKey="name"
                             width={46}
-                            tick={{ fontSize: 12, fill: "#FFFFFF" }}
+                            tick={{ fontSize: 12, fill: CB_TEXT }}
                             axisLine={false}
                             tickLine={false}
                           />
                           <Tooltip
-                            cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                            cursor={{ fill: "rgba(0, 82, 255, 0.05)" }}
                             formatter={(v: any) => [`${fmtNumber(Number(v))}억원`, "자산"]}
-                            contentStyle={{
-                              background: "#0A0B0D",
-                              border: "1px solid rgba(255,255,255,0.14)",
-                              borderRadius: 12,
-                              color: "#FFFFFF",
-                            }}
+                            contentStyle={LIGHT_TOOLTIP_STYLE}
                           />
                           <Bar dataKey="assetsEok" fill={CB_BLUE} radius={[0, 6, 6, 0]} barSize={16} />
                         </BarChart>
@@ -893,11 +895,11 @@ function DetailContent({ detail }: { detail: InstitutionDetailResponse }) {
             <div className="chart-wrap">
               <ResponsiveContainer width="100%" height={240}>
                 <LineChart data={ts} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={CB_GRID} vertical={false} />
                   <XAxis dataKey="month" tickFormatter={(v) => formatMonth(String(v))}
-                    tick={{ fontSize: 11, fill: "#A8ACB3" }} axisLine={false} tickLine={false} />
+                    tick={{ fontSize: 11, fill: CB_TICK }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => fmtShortAxis(Number(v))}
-                    tick={{ fontSize: 11, fill: "#A8ACB3" }} axisLine={false} tickLine={false} width={64} />
+                    tick={{ fontSize: 11, fill: CB_TICK }} axisLine={false} tickLine={false} width={64} />
                   <Tooltip content={<ChartTooltip />} />
                   <Line type="monotone" dataKey="assets" name="자산" stroke={CB_BLUE} strokeWidth={2.5} dot={{ r: 3 }} />
                   <Line type="monotone" dataKey="liab" name="부채" stroke={CB_DOWN} strokeWidth={2} dot={{ r: 3 }} />
@@ -912,11 +914,11 @@ function DetailContent({ detail }: { detail: InstitutionDetailResponse }) {
             <div className="chart-wrap">
               <ResponsiveContainer width="100%" height={200}>
                 <BarChart data={ts} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={CB_GRID} vertical={false} />
                   <XAxis dataKey="month" tickFormatter={(v) => formatMonth(String(v))}
-                    tick={{ fontSize: 11, fill: "#A8ACB3" }} axisLine={false} tickLine={false} />
+                    tick={{ fontSize: 11, fill: CB_TICK }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => fmtShortAxis(Number(v))}
-                    tick={{ fontSize: 11, fill: "#A8ACB3" }} axisLine={false} tickLine={false} width={64} />
+                    tick={{ fontSize: 11, fill: CB_TICK }} axisLine={false} tickLine={false} width={64} />
                   <Tooltip content={<ChartTooltip />} />
                   <Bar dataKey="netIncome" name="당기순이익" fill={CB_BLUE} radius={[6, 6, 0, 0]} />
                 </BarChart>
