@@ -1077,7 +1077,7 @@ export default function App() {
                 <section className="insight-kpi-grid">
                   <div className="insight-kpi"><span>대상 조합</span><strong>{fmtNumber(activeRows.length)}개</strong><small>현재 선택 범위</small></div>
                   <div className="insight-kpi"><span>기준월 관측 수</span><strong>{fmtNumber(data?.base_months.length??0)}개</strong><small>DB에서 반환된 고유 기준월</small></div>
-                  <div className="insight-kpi"><span>최신 기준월</span><strong>{data?.base_months.slice().sort().at(-1)??"—"}</strong><small>전체 관측치 기준</small></div>
+                  <div className="insight-kpi"><span>최신 기준월</span><strong>{(data?.base_months.slice().sort() ?? []).slice(-1)[0] ?? "—"}</strong><small>전체 관측치 기준</small></div>
                   <div className="insight-kpi"><span>분석 지표</span><strong>{dataQuality.length}개</strong><small>핵심 재무지표</small></div>
                 </section>
                 <section className="panel"><div className="panel-head"><div><h2>지표별 데이터 커버리지</h2><p>값이 존재하는 조합 수 / 현재 선택한 조합 수</p></div></div>
