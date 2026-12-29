@@ -8,7 +8,8 @@ from pathlib import Path
 BASE = os.getenv("FISIS_BASE_URL", "https://fisis.fss.or.kr/openapi").rstrip("/")
 KEY = os.getenv("FISIS_AUTH", "")
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     "Accept": "application/xml,text/xml,application/json,*/*",
 }
 
@@ -25,9 +26,12 @@ def xml_rows(raw: bytes) -> list[dict]:
     text = re.sub(r'<\?xml[^>]*\?>', '', text, count=1)
 
     root = ET.fromstring(text)
-    code = next((e.text for e in root.iter() if local(e.tag).lower() in {"errcd", "errorcode"} and e.text), None)
-    msg = next((e.text for e in root.iter() if local(e.tag).lower() in {"errormsg", "errmsg", "message"} and e.text), None)
-    if code and code not in {"000", "0"}:
+    # FISIS 정상 코드는 "100" (API 스펙 기준). "000"/"0"도 일부 호환용.
+    code = next((e.text for e in root.iter()
+                 if local(e.tag).lower().replace("_", "") in {"errcd", "errorcode"} and e.text), None)
+    msg = next((e.text for e in root.iter()
+                if local(e.tag).lower().replace("_", "") in {"errmsg", "errormsg", "message"} and e.text), None)
+    if code and code not in {"100", "000", "0"}:
         raise RuntimeError(f"FISIS error {code}: {msg or 'no message'}")
 
     rows = []
@@ -72,12 +76,7 @@ def main():
     ap.add_argument("--out", default="data/fisis")
     ap.add_argument("--finance-codes")
     ap.add_argument("--metrics")
-    ap.add_argument("--start-annual", default="202112")
-    ap.add_argument("--end-annual", default="202512")
-    ap.add_argument("--start-quarter", default="202201")
-    ap.add_argument("--end-quarter", default="202612")
     ap.add_argument("--delay", type=float, default=0.35)
-    ap.add_argument("--import-url")
     args = ap.parse_args()
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
 
@@ -86,7 +85,6 @@ def main():
     save(out / "company_search.json", companies)
     (out / "company_search.xml").write_text(raw, encoding="utf-8")
     print(f"[1/4] companySearch rows={len(companies)}")
-
     candidates = [r for r in companies if "농업협동조합" in " ".join(r.values()) or "농협" in " ".join(r.values())]
     save(out / "nonghyup_candidates_review.json", candidates)
     print(f"      농협 명칭 후보={len(candidates)}")
@@ -118,66 +116,73 @@ def main():
         time.sleep(args.delay)
     save(out / "account_catalogs.json", accounts)
 
-    # [4/4] statisticsInfoSearch — accountCd 명시적으로 전달
+    # [4/4] statisticsInfoSearch — term='H' (반기), accountCd 지정
     observations, failures = [], []
-    first_call = True
+    first_dump = None
     total = len(finance_codes)
+
     for ci, finance_cd in enumerate(finance_codes, 1):
         for metric in metrics:
             list_no = metric["list_no"]
             account_cd = metric["account_cd"]
-            for term, start, end in (("Y", args.start_annual, args.end_annual),
-                                     ("Q", args.start_quarter, args.end_quarter)):
-                params = {
-                    "financeCd": finance_cd,
-                    "listNo": list_no,
-                    "accountCd": account_cd,
-                    "term": term,
-                    "startBaseMm": start,
-                    "endBaseMm": end,
-                }
-                try:
-                    rows, raw_xml = call("statisticsInfoSearch", params)
-                    if first_call:
-                        print(f"DEBUG first statisticsInfoSearch call:")
-                        print(f"  params={params}")
-                        print(f"  rows_count={len(rows)}")
-                        if rows:
-                            print(f"  first_row_keys={list(rows[0].keys())}")
-                            print(f"  first_row={rows[0]}")
-                        else:
-                            print(f"  raw_xml_first_500={raw_xml[:500]}")
-                        first_call = False
-                    for row in rows:
-                        row_account = pick(row, "accountCd", "account_cd")
-                        if row_account and row_account != account_cd:
-                            continue
-                        month = pick(row, "baseMonth", "baseMm", "base_month", "date")
-                        value_field = metric.get("value_field", "a")
-                        raw_value = pick(row, value_field)
-                        numeric = None
-                        candidate = raw_value.replace(",", "")
-                        if candidate and re.fullmatch(r"-?\d+(?:\.\d+)?", candidate):
-                            numeric = float(candidate)
-                        observations.append({
-                            "finance_cd": finance_cd,
-                            "list_no": list_no,
-                            "account_cd": account_cd,
-                            "term": term,
-                            "base_month": month,
-                            "value": numeric,
-                            "raw_value": raw_value,
-                            "unit": metric.get("unit"),
-                            "source_payload": json.dumps(row, ensure_ascii=False),
-                        })
-                except Exception as exc:
-                    failures.append({
+            term = metric.get("term", "H")
+            params = {
+                "financeCd": finance_cd,
+                "listNo": list_no,
+                "accountCd": account_cd,
+                "term": term,
+                "startBaseMm": "202312",
+                "endBaseMm": "202512",
+            }
+            try:
+                rows, raw_xml = call("statisticsInfoSearch", params)
+                if first_dump is None and rows:
+                    first_dump = {
                         "finance_cd": finance_cd, "list_no": list_no,
-                        "account_cd": account_cd, "term": term, "error": str(exc),
+                        "account_cd": account_cd, "term": term,
+                        "rows_count": len(rows),
+                        "rows": rows[:30],
+                        "raw_xml_first_3000": raw_xml[:3000],
+                    }
+                for row in rows:
+                    # column 정의 행 스킵
+                    if "column_id" in row or "column_nm" in row:
+                        continue
+                    row_account = pick(row, "accountCd", "account_cd")
+                    if row_account and row_account != account_cd:
+                        continue
+                    month = pick(row, "baseMonth", "baseMm", "base_month", "date")
+                    if not month:
+                        continue
+                    value_field = metric.get("value_field", "a")
+                    raw_value = pick(row, value_field)
+                    numeric = None
+                    candidate = raw_value.replace(",", "")
+                    if candidate and re.fullmatch(r"-?\d+(?:\.\d+)?", candidate):
+                        numeric = float(candidate)
+                    observations.append({
+                        "finance_cd": finance_cd,
+                        "list_no": list_no,
+                        "account_cd": account_cd,
+                        "term": term,
+                        "base_month": month,
+                        "value": numeric,
+                        "raw_value": raw_value,
+                        "unit": metric.get("unit"),
+                        "source_payload": json.dumps(row, ensure_ascii=False),
                     })
-                time.sleep(args.delay)
+            except Exception as exc:
+                failures.append({
+                    "finance_cd": finance_cd, "list_no": list_no,
+                    "account_cd": account_cd, "term": term, "error": str(exc),
+                })
+            time.sleep(args.delay)
         if ci % 10 == 0 or ci == total:
             print(f"[4/4] {ci}/{total} {finance_cd} | obs={len(observations)} fail={len(failures)}")
+
+    if first_dump:
+        save(out / "debug_first_call.json", first_dump)
+        print(f"DEBUG first call -> debug_first_call.json (rows={first_dump['rows_count']})")
 
     save(out / "observations.json", observations)
     save(out / "failures.json", failures)
