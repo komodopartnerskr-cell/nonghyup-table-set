@@ -34,13 +34,13 @@ const CACHE_TTL_MS = 1000 * 60 * 60;
 const SW_INK = "#172B4D";
 const SW_INK_SOFT = "#718096";
 const SW_SAND = "#E7EDF5";
-const SW_SAGE = "#78B99A";
-const SW_SAGE_DEEP = "#167A52";
+const SW_SAGE = "#8BC7A5";
+const SW_SAGE_DEEP = "#087F5B";
 const SW_TERRA = "#FF7A59";
 const SW_TERRA_DEEP = "#E55353";
 const SW_DUSK = "#FFF1EF";
-const COMPARE_COLORS = ["#167A52", "#43A77B", "#8A75C8"];
-const TIER_COLORS = ["#167A52", "#43A77B", "#A8C96D", "#A9B7CA"];
+const COMPARE_COLORS = ["#087F5B", "#36A879", "#A3C96C"];
+const TIER_COLORS = ["#087F5B", "#36A879", "#8FC56D", "#B8CDBF"];
 
 const UNIT_TO_WON = 1;
 
@@ -570,12 +570,7 @@ export default function App() {
                 <button className="hero-action ghost" onClick={() => setTab("risk")}>리스크 모니터링 <span>⌁</span></button>
               </div>
             </div>
-            <div className="hero-visual" aria-hidden="true">
-              <div className="hero-visual-orb orb-a" />
-              <div className="hero-visual-orb orb-b" />
-              <div className="hero-landscape"><i/><i/><i/><i/></div>
-              <div className="hero-visual-label"><strong>COOP</strong><span>INSIGHT</span></div>
-            </div>
+            <div className="hero-photo" aria-hidden="true" />
           </section>
         )}
 
