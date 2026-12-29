@@ -327,7 +327,7 @@ export default function App() {
 
   const riskMatrixScatter = useMemo(() => {
     return filteredAnalytics
-      .filter((p) => p.debtRatio != null && p.debtRatio > 0 && p.debtRatio < 3500 && p.npl != null && p.npl >= 0 && p.npl < 25)
+      .filter((p) => p.ldr != null && p.ldr > 0 && p.ldr < 250 && p.npl != null && p.npl >= 0 && p.npl < 25)
       .slice(0, scatterLimit);
   }, [filteredAnalytics, scatterLimit]);
 
@@ -396,13 +396,13 @@ export default function App() {
     if (p.netIncome != null && p.netIncome < 0) { flags.push("당기순손실"); score += 30; }
     if (p.roa != null && p.roa < 0) { flags.push("ROA 음수"); score += 20; }
     if (p.npl != null && p.npl >= 3) { flags.push("NPL 3% 이상"); score += 20; }
-    if (p.debtRatio != null && p.debtRatio >= 1500) { flags.push("부채비율 1,500% 이상"); score += 15; }
+    
     if (p.ldr != null && p.ldr >= 100) { flags.push("예대율 100% 이상"); score += 15; }
     return { ...p, score, flags, level: score >= 60 ? "집중" : score >= 30 ? "주의" : "관찰" };
   }).filter((p)=>p.score>0).sort((a,b)=>b.score-a.score || (a.roa ?? 0)-(b.roa ?? 0)), [analyticsPoints]);
 
-  const riskUnratedCount = analyticsPoints.filter((p) => p.netIncome == null || p.roa == null || p.npl == null || p.debtRatio == null || p.ldr == null).length;
-  const riskNoSignalCount = analyticsPoints.filter((p) => p.netIncome != null && p.roa != null && p.npl != null && p.debtRatio != null && p.ldr != null && !riskRows.some((r) => r.cd === p.cd)).length;
+  const riskUnratedCount = analyticsPoints.filter((p) => p.netIncome == null || p.roa == null || p.npl == null || p.ldr == null).length;
+  const riskNoSignalCount = analyticsPoints.filter((p) => p.netIncome != null && p.roa != null && p.npl != null && p.ldr != null && !riskRows.some((r) => r.cd === p.cd)).length;
 
   const regionalAnalysis = useMemo(() => {
     if (!data) return [];
@@ -558,36 +558,33 @@ export default function App() {
       </header>
 
       <main className="container">
-        <section className="hero-title-row hero-banner fade-up">
-          <div className="hero-copy">
-            <span className="eyebrow">COOP INSIGHT · REGIONAL FINANCE INTELLIGENCE</span>
-            <h1>숫자로 읽는 지역농협의 오늘</h1>
-            <p className="hero-sub">
-              {region === "ALL"
-                ? `전국 ${fmtNumber(data?.institutions.length ?? 0)}개 조합의 자산·부채·자본 및 수익성 현황을 한눈에`
-                : `${region} 권역 ${fmtNumber(activeRows.length)}개 조합을 분석하고 있습니다`}
-            </p>
-            <div className="hero-actions">
-              <button className="hero-action primary" onClick={() => setTab("analytics")}>재무 분석 시작 <span>↗</span></button>
-              <button className="hero-action secondary" onClick={() => setTab("directory")}>조합 찾아보기 <span>→</span></button>
-              <button className="hero-action ghost" onClick={() => setTab("risk")}>리스크 모니터링 <span>⌁</span></button>
+        {tab === "overview" && (
+          <section className="hero-title-row hero-banner fade-up">
+            <div className="hero-copy">
+              <span className="eyebrow">COOP INSIGHT · LOCAL FINANCE, CONNECTED</span>
+              <h1>지역농협의 현재를 읽고,<br/>내일의 방향을 찾다.</h1>
+              <p className="hero-sub">전국 지역농협의 재무 데이터로 경영 현황과 지역별 흐름을 한눈에 살펴보세요.</p>
+              <div className="hero-actions">
+                <button className="hero-action primary" onClick={() => setTab("analytics")}>재무 분석 시작 <span>↗</span></button>
+                <button className="hero-action secondary" onClick={() => setTab("directory")}>조합 찾아보기 <span>→</span></button>
+                <button className="hero-action ghost" onClick={() => setTab("risk")}>리스크 모니터링 <span>⌁</span></button>
+              </div>
             </div>
-          </div>
-          <div className="hero-orbit" aria-hidden="true">
-            <div className="orbit-ring ring-one" />
-            <div className="orbit-ring ring-two" />
-            <div className="orbit-core"><span>CI</span><small>INSIGHT</small></div>
-            <i className="orbit-dot dot-one" /><i className="orbit-dot dot-two" /><i className="orbit-dot dot-three" />
-          </div>
-          <div className="hero-footnote"><span className="live-pulse" /> LIVE DATA VIEW <span className="hero-footnote-divider">/</span> 전국 단위 금융 데이터</div>
-        </section>
+            <div className="hero-visual" aria-hidden="true">
+              <div className="hero-visual-orb orb-a" />
+              <div className="hero-visual-orb orb-b" />
+              <div className="hero-landscape"><i/><i/><i/><i/></div>
+              <div className="hero-visual-label"><strong>COOP</strong><span>INSIGHT</span></div>
+            </div>
+          </section>
+        )}
 
         {error && <div className="error-banner">데이터를 불러오지 못했습니다. {error}</div>}
         {loading && <div className="loading-view"><div className="loader" /><div>데이터를 불러오는 중...</div></div>}
 
         {data && !loading && (
           <>
-            {summary && (
+            {tab === "overview" && summary && (
               <section className="kpi-grid-4">
                 <SparkKpiCard label="대상 조합 수" value={`${fmtNumber(summary.count)}개`} sub={region === "ALL" ? "전국 합산" : `${region} 권역`} bars={sparkData.count} onClick={() => setKpiModal("count")} />
                 <SparkKpiCard label="총 자산" value={fmtKrw(summary.assets)} sub={`부채 ${fmtKrw(summary.liab)}`} bars={sparkData.assets} onClick={() => setKpiModal("assets")} />
@@ -893,17 +890,17 @@ export default function App() {
                 <section className="panel">
                   <div className="panel-head">
                     <div>
-                      <h2>자본 적정성 vs 여신 건전성 매트릭스 (부채비율 × NPL)</h2>
-                      <p>우상단(부채비율 높음 + NPL 높음)이 집중 관리가 필요한 리스크 구간입니다</p>
+                      <h2>유동성 × 여신 건전성 매트릭스 (예대율 × NPL)</h2>
+                      <p>우상단(예대율 높음 + NPL 높음)이 우선 확인 구간입니다</p>
                     </div>
                   </div>
                   <div className="chart-box" style={{ height: 300 }}>
                     <ResponsiveContainer width="100%" height={300}>
                       <ScatterChart margin={{ top: 12, right: 20, left: 0, bottom: 8 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} />
-                        <XAxis type="number" dataKey="debtRatio" name="부채비율" unit="%" tick={{ fontSize: 11, fill: SW_INK_SOFT }} />
+                        <XAxis type="number" dataKey="ldr" name="예대율" unit="%" tick={{ fontSize: 11, fill: SW_INK_SOFT }} />
                         <YAxis type="number" dataKey="npl" name="NPL" unit="%" tick={{ fontSize: 11, fill: SW_INK_SOFT }} width={48} />
-                        <ReferenceLine x={1500} stroke="#E55353" strokeDasharray="3 3" />
+                        <ReferenceLine x={100} stroke="#E55353" strokeDasharray="3 3" />
                         <ReferenceLine y={3} stroke="#E55353" strokeDasharray="3 3" />
                         <Tooltip content={({ active, payload }) => {
                           if (!active || !payload?.length) return null;
@@ -911,7 +908,7 @@ export default function App() {
                           return (
                             <div className="chart-tooltip">
                               <div className="chart-tooltip-label">{d.name} ({d.region})</div>
-                              <div>부채비율: {fmtPercent(d.debtRatio)}</div>
+                              <div>예대율: {fmtPercent(d.ldr)}</div>
                               <div>NPL: {fmtPercent(d.npl, 2)}</div>
                             </div>
                           );
@@ -923,7 +920,7 @@ export default function App() {
                             return (
                               <Cell
                                 key={i}
-                                fill={(p.npl ?? 0) >= 3 || (p.debtRatio ?? 0) >= 1500 ? SW_TERRA_DEEP : SW_SAGE_DEEP}
+                                fill={(p.npl ?? 0) >= 3 || (p.ldr ?? 0) >= 100 ? SW_TERRA_DEEP : SW_SAGE_DEEP}
                                 fillOpacity={highlighted ? 1 : matched ? 0.72 : 0.08}
                                 stroke={highlighted ? SW_INK : "#FFFFFF"}
                                 strokeWidth={highlighted ? 2.5 : 0.8}
@@ -937,18 +934,18 @@ export default function App() {
                   </div>
                 </section>
                 <section className="panel">
-                  <div className="panel-head"><div><h2>수익성 × 레버리지 포지셔닝</h2><p>각 축의 중앙값을 기준으로 조합을 네 그룹으로 분류합니다.</p></div><span className="method-tag">중앙값 기준</span></div>
+                  <div className="panel-head"><div><h2>수익성 × 유동성 포지셔닝</h2><p>각 축의 중앙값을 기준으로 조합을 네 그룹으로 분류합니다.</p></div><span className="method-tag">중앙값 기준</span></div>
                   <div className="position-grid">
                     {(() => {
                       const roas=analyticsPoints.map((p)=>p.roa).filter((v):v is number=>v!=null).sort((a,b)=>a-b);
-                      const debts=analyticsPoints.map((p)=>p.debtRatio).filter((v):v is number=>v!=null).sort((a,b)=>a-b);
+                      const debts=analyticsPoints.map((p)=>p.ldr).filter((v):v is number=>v!=null).sort((a,b)=>a-b);
                       const median=(xs:number[])=>xs.length?xs[Math.floor(xs.length/2)]:0;
                       const rm=median(roas),dm=median(debts);
                       const groups=[
-                        {title:"우량 수익형",desc:"ROA 상위 · 부채비율 하위",color:"blue",test:(p:typeof analyticsPoints[number])=>(p.roa??-Infinity)>=rm&&(p.debtRatio??Infinity)<=dm},
-                        {title:"레버리지 수익형",desc:"ROA 상위 · 부채비율 상위",color:"violet",test:(p:typeof analyticsPoints[number])=>(p.roa??-Infinity)>=rm&&(p.debtRatio??-Infinity)>dm},
-                        {title:"개선 필요형",desc:"ROA 하위 · 부채비율 상위",color:"red",test:(p:typeof analyticsPoints[number])=>(p.roa??Infinity)<rm&&(p.debtRatio??-Infinity)>dm},
-                        {title:"저수익 안정형",desc:"ROA 하위 · 부채비율 하위",color:"teal",test:(p:typeof analyticsPoints[number])=>(p.roa??Infinity)<rm&&(p.debtRatio??Infinity)<=dm}
+                        {title:"우량 수익형",desc:"ROA 상위 · 예대율 하위",color:"blue",test:(p:typeof analyticsPoints[number])=>(p.roa??-Infinity)>=rm&&(p.ldr??Infinity)<=dm},
+                        {title:"레버리지 수익형",desc:"ROA 상위 · 예대율 상위",color:"violet",test:(p:typeof analyticsPoints[number])=>(p.roa??-Infinity)>=rm&&(p.ldr??-Infinity)>dm},
+                        {title:"개선 필요형",desc:"ROA 하위 · 예대율 상위",color:"red",test:(p:typeof analyticsPoints[number])=>(p.roa??Infinity)<rm&&(p.debtRatio??-Infinity)>dm},
+                        {title:"저수익 안정형",desc:"ROA 하위 · 예대율 하위",color:"teal",test:(p:typeof analyticsPoints[number])=>(p.roa??Infinity)<rm&&(p.debtRatio??Infinity)<=dm}
                       ];
                       return groups.map((g)=><div key={g.title} className={"position-card "+g.color}><strong>{fmtNumber(analyticsPoints.filter(g.test).length)}개</strong><span>{g.title}</span><small>{g.desc}</small></div>);
                     })()}
@@ -959,24 +956,24 @@ export default function App() {
 
             {tab === "risk" && summary && (
               <div className="bento-stack fade-up">
-                <section className="insight-heading risk-heading"><div><span className="eyebrow-dark">RISK INTELLIGENCE / EARLY WARNING</span><h2>주의 신호를 먼저 발견합니다</h2><p>손익·수익성·자본구조·여신건전성 지표를 조합한 탐색용 조기경보입니다.</p></div><div className="insight-heading-meta"><span className="risk-pulse" /> {fmtNumber(riskRows.length)}개 조합 신호 감지</div></section>
-                <div className="risk-disclaimer">화면 내 선별 기준: 적자, ROA 0% 미만, NPL 3% 이상, 부채비율 1,500% 이상, 예대율 100% 이상. 법정 경영실태평가·감독규정 기준이나 부실 예측모형을 의미하지 않습니다.</div>
+                <section className="insight-heading risk-heading"><div><span className="eyebrow-dark">RISK INTELLIGENCE / EARLY WARNING</span><h2>주의 신호를 먼저 발견합니다</h2><p>손익·수익성·여신건전성·유동성 지표를 조합한 탐색용 조기경보입니다.</p></div><div className="insight-heading-meta"><span className="risk-pulse" /> {fmtNumber(riskRows.length)}개 조합 신호 감지</div></section>
+                <div className="risk-disclaimer">화면 내 선별 기준: 적자, ROA 0% 미만, NPL 3% 이상, 예대율 100% 이상. 부채비율은 위험점수 산정에서 제외합니다. 법정 경영실태평가·감독규정 기준이나 부실 예측모형을 의미하지 않습니다.</div>
                 <section className="risk-score-grid">
                   <div className="risk-score-card high"><span>집중 관리</span><strong>{fmtNumber(riskRows.filter((r)=>r.score>=60).length)}개</strong><small>경보 점수 60점 이상</small></div>
                   <div className="risk-score-card medium"><span>주의 관찰</span><strong>{fmtNumber(riskRows.filter((r)=>r.score>=30&&r.score<60).length)}개</strong><small>경보 점수 30~59점</small></div>
                   <div className="risk-score-card low"><span>단일 신호</span><strong>{fmtNumber(riskRows.filter((r)=>r.score>0&&r.score<30).length)}개</strong><small>1개 지표에서 기준 초과</small></div>
-                  <div className="risk-score-card neutral"><span>기준 내 · 지표 확인 완료</span><strong>{fmtNumber(riskNoSignalCount)}개</strong><small>핵심 5개 지표가 모두 확인된 조합</small></div>
+                  <div className="risk-score-card neutral"><span>기준 내 · 지표 확인 완료</span><strong>{fmtNumber(riskNoSignalCount)}개</strong><small>핵심 4개 지표가 모두 확인된 조합</small></div>
                 </section>
                 <section className="panel"><div className="panel-head"><div><h2>우선 확인 대상</h2><p>여러 위험 신호가 동시에 나타난 순서 · 조합 클릭 시 상세 분석</p></div><span className="method-tag">최대 20개 표시</span></div>
-                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>조합</th><th>지역</th><th>점수</th><th>감지 신호</th><th>ROA</th><th>NPL</th><th>부채비율</th></tr></thead><tbody>
-                    {riskRows.slice(0,20).map((r)=><tr key={r.cd} onClick={()=>openDetail(r.cd)}><td><strong>{r.name}</strong></td><td>{r.region}</td><td><span className={"risk-level "+(r.score>=60?"high":r.score>=30?"medium":"low")}>{r.score}점 · {r.level}</span></td><td><div className="flag-list">{r.flags.map((f)=><span key={f}>{f}</span>)}</div></td><td>{fmtPercent(r.roa,2)}</td><td>{fmtPercent(r.npl,2)}</td><td>{fmtPercent(r.debtRatio,1)}</td></tr>)}
+                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>조합</th><th>지역</th><th>점수</th><th>감지 신호</th><th>ROA</th><th>NPL</th><th>예대율</th></tr></thead><tbody>
+                    {riskRows.slice(0,20).map((r)=><tr key={r.cd} onClick={()=>openDetail(r.cd)}><td><strong>{r.name}</strong></td><td>{r.region}</td><td><span className={"risk-level "+(r.score>=60?"high":r.score>=30?"medium":"low")}>{r.score}점 · {r.level}</span></td><td><div className="flag-list">{r.flags.map((f)=><span key={f}>{f}</span>)}</div></td><td>{fmtPercent(r.roa,2)}</td><td>{fmtPercent(r.npl,2)}</td><td>{fmtPercent(r.ldr,1)}</td></tr>)}
                     {riskRows.length===0&&<tr><td colSpan={7} className="empty">현재 기준으로 감지된 신호가 없습니다.</td></tr>}
                   </tbody></table></div>
                 </section>
                 <div className="risk-disclaimer">추가 확인이 필요한 조합: 핵심 5개 지표 중 하나 이상이 공시되지 않은 조합 {fmtNumber(riskUnratedCount)}개. 미공시 항목은 위험 신호가 없는 것으로 간주하지 않습니다.</div>
                 <section className="kpi-grid-4">
                   <div className="panel"><div className="spark-label">당기순손실 (적자) 조합</div><div className="spark-value neg">{fmtNumber(summary.lossCount)}개</div><div className="spark-sub">전체의 {fmtPercent((summary.lossCount / Math.max(summary.count, 1)) * 100)}</div></div>
-                  <div className="panel"><div className="spark-label">부채비율 1,500%+</div><div className="spark-value" style={{ color: SW_TERRA_DEEP }}>{fmtNumber(summary.highDebtCount)}개</div><div className="spark-sub">고레버리지 주의 조합</div></div>
+                  <div className="panel"><div className="spark-label">부채비율 1,500%+</div><div className="spark-value" style={{ color: SW_TERRA_DEEP }}>{fmtNumber(summary.highDebtCount)}개</div><div className="spark-sub">부채비율은 별도 참고지표</div></div>
                   <div className="panel"><div className="spark-label">예대율 100%+ 조합</div><div className="spark-value" style={{ color: SW_TERRA_DEEP }}>{fmtNumber(summary.highLdrCount)}개</div><div className="spark-sub">대출금 ≥ 예수금</div></div>
                   <div className="panel"><div className="spark-label">평균 고정이하여신비율</div><div className="spark-value">{fmtPercent(summary.avgNpl, 2)}</div><div className="spark-sub">NPL 공시 조합 평균</div></div>
                 </section>
@@ -994,11 +991,11 @@ export default function App() {
                     </div>
                   </div>
                   <div className="panel">
-                    <div className="panel-head"><div><h2>부채비율 상위 Top 8</h2><p>부채 ÷ 자본 기준</p></div></div>
+                    <div className="panel-head"><div><h2>예대율 상위 Top 8</h2><p>예수금 대비 대출금 비율</p></div></div>
                     <div className="rank-list">
-                      {topDebtRows.map((r, i) => (
+                      {[...activeRows].filter((r) => valueOf(r, "SQ009:C") != null).sort((a,b) => (valueOf(b,"SQ009:C") ?? 0) - (valueOf(a,"SQ009:C") ?? 0)).slice(0,8).map((r, i) => (
                         <button key={r.finance_cd} className="rank-item" onClick={() => openDetail(r.finance_cd)}>
-                          <div className="rank-top"><span className="rank-num" style={{ background: SW_DUSK }}>{i + 1}</span><span className="rank-name">{r.finance_nm}</span><span className="rank-val" style={{ color: SW_TERRA_DEEP }}>{fmtPercent(calcLiabilityRatio(r))}</span></div>
+                          <div className="rank-top"><span className="rank-num" style={{ background: SW_DUSK }}>{i + 1}</span><span className="rank-name">{r.finance_nm}</span><span className="rank-val" style={{ color: SW_TERRA_DEEP }}>{fmtPercent(valueOf(r, "SQ009:C"))}</span></div>
                           <div className="rank-sub">{normalizeRegion(r.region_name) ?? "—"} · 자본 {fmtKrw(valueOf(r, "SQ004:AA"))}</div>
                         </button>
                       ))}
