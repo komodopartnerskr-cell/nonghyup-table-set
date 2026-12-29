@@ -973,6 +973,78 @@ export default function App() {
               </div>
             )}
 
+
+            {tab === "benchmark" && (
+              <div className="bento-stack fade-up">
+                <section className="insight-heading"><div><span className="eyebrow-dark">PEER BENCHMARK / SIZE ADJUSTED</span><h2>비슷한 규모의 조합과 비교합니다</h2><p>자산 규모 구간이 같은 조합을 비교집단으로 삼아 수익성과 건전성의 상대 위치를 계산합니다.</p></div><div className="insight-heading-meta">\{fmtNumber(benchmarkRows.length)}개 평가 대상</div></section>
+                <div className="risk-disclaimer">종합점수는 ROA·ROE·NPL·부채비율의 비교집단 내 백분위 평균입니다. 공식 경영평가 등급이 아니며 결측 지표는 계산에서 제외합니다. 규모 구간: 소형 2천억 미만 / 중형 2천억~5천억 / 대형 5천억~1조 / 초대형 1조 이상.</div>
+                <section className="insight-kpi-grid">
+                  <div className="insight-kpi"><span>평가 대상</span><strong>\{fmtNumber(benchmarkRows.filter((r)=>r.score!=null).length)}개</strong><small>4개 지표 중 1개 이상 확보</small></div>
+                  <div className="insight-kpi"><span>상위 10%</span><strong>\{fmtNumber(benchmarkRows.filter((r)=>(r.score??0)>=90).length)}개</strong><small>규모 구간 내 상대점수</small></div>
+                  <div className="insight-kpi"><span>평균 상대점수</span><strong>\{fmtNumber(benchmarkRows.filter((r)=>r.score!=null).reduce((s,r)=>s+(r.score??0),0)/Math.max(1,benchmarkRows.filter((r)=>r.score!=null).length),1)}점</strong><small>백분위 평균</small></div>
+                  <div className="insight-kpi"><span>비교 규모 구간</span><strong>4개</strong><small>자산총계 기준</small></div>
+                </section>
+                <section className="panel"><div className="panel-head"><div><h2>전국 상대평가 순위</h2><p>행을 선택하면 해당 조합의 상세 재무정보를 확인합니다.</p></div></div>
+                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>순위</th><th>조합</th><th>권역</th><th>규모</th><th>종합점수</th><th>ROA</th><th>ROE</th><th>NPL</th><th>부채비율</th></tr></thead><tbody>
+                    \{benchmarkRows.slice(0,100).map((r,i)=><tr key={r.cd} onClick={()=>openDetail(r.cd)}><td>\{i+1}</td><td><strong>\{r.name}</strong></td><td>\{r.region}</td><td>\{r.tier}</td><td><span className="benchmark-score">\{r.score==null?"평가불가":r.score+"점"}</span></td><td>\{fmtPercent(r.roa,2)}</td><td>\{fmtPercent(r.roe,2)}</td><td>\{fmtPercent(r.npl,2)}</td><td>\{fmtPercent(r.debtRatio)}</td></tr>)}
+                  </tbody></table></div>
+                </section>
+              </div>
+            )}
+
+            {tab === "regional" && (
+              <div className="bento-stack fade-up">
+                <section className="insight-heading"><div><span className="eyebrow-dark">REGIONAL STRUCTURE / CONCENTRATION</span><h2>지역별 금융 기반의 격차를 봅니다</h2><p>권역별 자산 집중도와 수익성·건전성 지표를 함께 비교합니다.</p></div><div className="insight-heading-meta">시·도 단위</div></section>
+                <section className="insight-kpi-grid">
+                  <div className="insight-kpi"><span>상위 3개 권역 자산 비중</span><strong>\{fmtPercent(concentration.top3Share,1)}</strong><small>전국 자산 합계 대비</small></div>
+                  <div className="insight-kpi"><span>권역 자산 집중도(HHI)</span><strong>\{fmtNumber(concentration.hhi,0)}</strong><small>시·도 자산 점유율 제곱합</small></div>
+                  <div className="insight-kpi"><span>적자 조합</span><strong>\{fmtNumber(regionalAnalysis.reduce((s,r)=>s+r.lossCount,0))}개</strong><small>전국 합계</small></div>
+                  <div className="insight-kpi"><span>권역 수</span><strong>\{fmtNumber(regionalAnalysis.length)}개</strong><small>재무 데이터가 확인된 지역</small></div>
+                </section>
+                <section className="panel"><div className="panel-head"><div><h2>권역별 재무 체력 비교</h2><p>순이익 합계와 조합 평균 지표를 함께 확인합니다.</p></div></div>
+                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>권역</th><th>조합 수</th><th>자산 합계</th><th>순이익 합계</th><th>평균 ROA</th><th>평균 ROE</th><th>평균 NPL</th><th>적자 비중</th></tr></thead><tbody>
+                    \{regionalAnalysis.map((r)=><tr key={r.name}><td><strong>\{r.name}</strong></td><td>\{fmtNumber(r.count)}개</td><td>\{fmtKrw(r.assets)}</td><td className={r.netIncome<0?"negative-text":""}>\{fmtKrw(r.netIncome)}</td><td>\{fmtPercent(r.avgRoa,2)}</td><td>\{fmtPercent(r.avgRoe,2)}</td><td>\{fmtPercent(r.avgNpl,2)}</td><td><span className={r.lossRate>=30?"risk-level high":r.lossRate>=15?"risk-level medium":"risk-level low"}>\{fmtPercent(r.lossRate,1)} (\{r.lossCount}개)</span></td></tr>)}
+                  </tbody></table></div>
+                </section>
+                <section className="panel"><div className="panel-head"><div><h2>자산 규모 상위 권역</h2><p>권역 선택 시 전국 현황 화면이 해당 권역으로 필터링됩니다.</p></div></div>
+                  <div className="regional-bar-list">\{[...regionalAnalysis].sort((a,b)=>b.assets-a.assets).slice(0,10).map((r,i)=><button key={r.name} className="regional-bar-row" onClick={()=>{setRegion(r.name);setTab("overview");}}><span>\{i+1}</span><strong>\{r.name}</strong><div className="regional-bar-track"><i style={{width:(Math.max(2,r.assets/Math.max(1,regionalAnalysis[0]?.assets??1)*100))+"%"}}/></div><b>\{fmtKrw(r.assets)}</b></button>)}</div>
+                </section>
+              </div>
+            )}
+
+            {tab === "merger" && (
+              <div className="bento-stack fade-up">
+                <section className="insight-heading"><div><span className="eyebrow-dark">MERGER SCOUT / FIRST SCREEN</span><h2>합병 검토 후보를 탐색합니다</h2><p>동일 시·군 필드에 속한 조합 중 자산 규모가 비슷한 쌍을 우선 표시합니다.</p></div><div className="insight-heading-meta">\{fmtNumber(mergerCandidates.length)}개 후보 표시</div></section>
+                <div className="risk-disclaimer">후보 점수는 두 조합의 자산 규모 유사도만 반영한 1차 탐색 지표입니다. 실제 거리, 조합원 동의, 사업권역, 재무실사, 법률·정책 요건은 반영하지 않았으며 합병 적합성 판단이 아닙니다.</div>
+                <section className="insight-kpi-grid">
+                  <div className="insight-kpi"><span>1차 후보 쌍</span><strong>\{fmtNumber(mergerCandidates.length)}개</strong><small>동일 지역·시군 필드 기준</small></div>
+                  <div className="insight-kpi"><span>표시 후보 합산 자산</span><strong>\{fmtKrw(mergerCandidates.reduce((s,p)=>s+p.assets,0))}</strong><small>후보 쌍 단순 합계</small></div>
+                  <div className="insight-kpi"><span>적자 포함 후보</span><strong>\{fmtNumber(mergerCandidates.filter((p)=>(valueOf(p.a,"SQ005:A")??0)<0||(valueOf(p.b,"SQ005:A")??0)<0).length)}쌍</strong><small>한 곳 이상 적자</small></div>
+                  <div className="insight-kpi"><span>선별 기준</span><strong>규모 유사도</strong><small>행정구역 필드 기준</small></div>
+                </section>
+                <section className="panel"><div className="panel-head"><div><h2>합병 후보 페어</h2><p>선택하면 기존 합병 시뮬레이터에서 두 조합을 비교합니다.</p></div></div>
+                  <div className="candidate-grid">\{mergerCandidates.map((p,i)=><div className="candidate-card" key={p.a.finance_cd+"-"+p.b.finance_cd}><div className="candidate-top"><span>후보 \{i+1}</span><strong>\{p.score}% 규모 유사</strong></div><div className="candidate-pair"><button onClick={()=>openDetail(p.a.finance_cd)}>\{p.a.finance_nm}</button><span>+</span><button onClick={()=>openDetail(p.b.finance_cd)}>\{p.b.finance_nm}</button></div><div className="candidate-meta">\{p.region} · \{p.city} · 합산 자산 \{fmtKrw(p.assets)} · 순이익 \{fmtKrw(p.ni)}</div><button className="btn btn-primary candidate-action" onClick={()=>{setCompare(new Set([p.a.finance_cd,p.b.finance_cd]));setCompareTab("merger");setShowCompare(true);}}>비교·합병 시뮬레이션 열기 <span>↗</span></button></div>)}
+                  \{mergerCandidates.length===0&&<div className="empty">동일 시·군 필드에서 비교 가능한 조합 쌍을 찾지 못했습니다. 지역·시군 데이터의 입력 상태를 확인하세요.</div>}</div>
+                </section>
+              </div>
+            )}
+
+            {tab === "data" && (
+              <div className="bento-stack fade-up">
+                <section className="insight-heading"><div><span className="eyebrow-dark">DATA QUALITY / COVERAGE</span><h2>분석에 사용되는 데이터 상태</h2><p>지표별 수집 범위와 최신 기준월을 확인합니다.</p></div><div className="insight-heading-meta">\{fmtNumber(activeRows.length)}개 조합 기준</div></section>
+                <section className="insight-kpi-grid">
+                  <div className="insight-kpi"><span>대상 조합</span><strong>\{fmtNumber(activeRows.length)}개</strong><small>현재 선택 범위</small></div>
+                  <div className="insight-kpi"><span>기준월 관측 수</span><strong>\{fmtNumber(data?.base_months.length??0)}개</strong><small>DB에서 반환된 고유 기준월</small></div>
+                  <div className="insight-kpi"><span>최신 기준월</span><strong>\{data?.base_months.slice().sort().at(-1)??"—"}</strong><small>전체 관측치 기준</small></div>
+                  <div className="insight-kpi"><span>분석 지표</span><strong>\{dataQuality.length}개</strong><small>핵심 재무지표</small></div>
+                </section>
+                <section className="panel"><div className="panel-head"><div><h2>지표별 데이터 커버리지</h2><p>값이 존재하는 조합 수 / 현재 선택한 조합 수</p></div></div>
+                  <div className="coverage-list">\{dataQuality.map((m)=><div className="coverage-row" key={m.key}><div className="coverage-head"><strong>\{m.label}</strong><span>\{fmtNumber(m.available)} / \{fmtNumber(activeRows.length)}개 · \{fmtPercent(m.coverage,1)}</span></div><div className="coverage-track"><i style={{width:m.coverage+"%"}}/></div><small>최신 기준월 \{m.latest} · 결측 \{fmtNumber(m.missing)}개</small></div>)}</div>
+                </section>
+                <section className="panel"><div className="panel-head"><div><h2>데이터 해석 유의사항</h2><p>분석 결과를 외부에 제시하기 전 확인할 사항</p></div></div><ul className="method-list"><li>공시되지 않은 지표는 0으로 간주하지 않고 결측으로 처리합니다.</li><li>지역 평균은 해당 지표가 공시된 조합의 단순 평균이며 자산 가중 평균과 다를 수 있습니다.</li><li>연도·반기·분기 데이터가 함께 존재할 수 있으므로 지표별 기준월과 기간 구분을 확인해야 합니다.</li><li>상대평가 점수와 조기경보 점수는 탐색용 계산치이며 공식 등급이나 부실 예측 결과가 아닙니다.</li></ul></section>
+              </div>
+            )}
+
             {tab === "directory" && (
               <section className="directory-section fade-up">
                 <div className="panel filter-bar-wrap">
