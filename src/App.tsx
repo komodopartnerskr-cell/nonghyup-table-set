@@ -3,10 +3,21 @@ import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar,
   XAxis, YAxis, Tooltip,
 } from "recharts";
+
+import type {
+  DashboardResponse,
+  DashboardRow,
+  InstitutionDetailResponse,
+  Observation,
+} from "./lib";
+
 import {
-  DashboardResponse, DashboardRow, InstitutionDetailResponse,
-  Observation, formatKrw, formatKrwShort, formatPercent,
-  formatMonth, calcLiabilityRatio, valueOf,
+  formatKrw,
+  formatKrwShort,
+  formatPercent,
+  formatMonth,
+  calcLiabilityRatio,
+  valueOf,
 } from "./lib";
 
 type SortKey = "assets" | "liabilityRatio" | "netIncome" | "name";
