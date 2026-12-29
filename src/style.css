@@ -1203,3 +1203,130 @@ body { background:#f6faf7; color:#183c2d; }
  .hero-banner::before,.hero-banner::after { animation:none!important; }
  .spark-card,.hero-action { transition:none!important; }
 }
+
+
+/* COOP INSIGHT — clean white canvas with Nonghyup green/blue gradient */
+:root {
+  --color-bg:#ffffff;
+  --color-surface:#ffffff;
+  --color-sand:#edf3ef;
+  --color-sand-deep:#dfe9e2;
+  --color-sage:#a7d2b3;
+  --color-sage-deep:#087f5b;
+  --color-ink:#183c31;
+  --color-ink-soft:#71847b;
+  --ci-blue:#087f5b;
+  --ci-teal:#168c83;
+  --ci-violet:#2b78bd;
+  --ci-ink:#183c31;
+  --ci-muted:#71847b;
+  --ci-line:#e2ebe5;
+}
+html,body,.app { background:#fff!important; }
+body { color:#183c31; }
+.top-bar { background:rgba(255,255,255,.97); border-bottom-color:#e5ece7; }
+.container { background:#fff; }
+.hero-banner {
+  min-height:300px;
+  padding:clamp(28px,4vw,48px);
+  background:linear-gradient(112deg,#075b42 0%,#087e78 52%,#176bb0 100%);
+  box-shadow:0 18px 44px rgba(14,89,91,.13);
+}
+.hero-banner::before,.hero-banner::after { display:none!important; animation:none!important; }
+.hero-photo {
+  inset:0;
+  width:100%;
+  opacity:1;
+  background-image:
+    linear-gradient(100deg,rgba(3,66,47,.96) 0%,rgba(4,91,84,.88) 42%,rgba(12,88,137,.46) 100%),
+    url("https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2000&q=90");
+  background-position:center 53%;
+  background-size:cover;
+  border-radius:inherit;
+}
+.hero-copy {
+  position:relative;
+  z-index:1;
+  width:100%;
+  max-width:none;
+}
+.hero-banner .eyebrow { margin-bottom:15px; }
+.hero-banner h1 {
+  max-width:100%;
+  margin:0;
+  font-size:clamp(25px,3vw,37px);
+  line-height:1.22;
+  letter-spacing:-.055em;
+  white-space:nowrap;
+  text-shadow:0 2px 18px rgba(0,0,0,.12);
+}
+.hero-sub { margin-top:13px; max-width:720px; }
+.hero-actions { margin-top:22px; }
+.hero-action.primary { color:#075b42; }
+.hero-action.secondary { background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.4); }
+.hero-action.ghost { border-color:rgba(255,255,255,.3); }
+.cartogram-grid { gap:8px; }
+.tile-cell {
+  border-color:rgba(8,127,91,.12);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);
+}
+.tile-cell:hover { border-color:#087f5b; }
+.tile-cell.active { outline:2px solid #087f5b; outline-offset:1px; }
+.top-region-card.active { border-color:#087f5b; background:#eff8f1; }
+.spark-card,.panel,.insight-kpi {
+  background:#fff;
+  border-color:#e5ece7;
+  box-shadow:0 5px 20px rgba(25,65,47,.035);
+}
+.panel-head h2,.spark-value,.insight-kpi strong { color:#183c31; }
+.chart-tooltip { background:#fff; border:1px solid #dce9e1; color:#183c31; }
+.chart-tooltip-label,.chart-tooltip-name { color:#71847b; }
+.chart-tooltip-value { color:#087f5b; }
+.merger-add-panel { border:1px solid #dce9e1; background:linear-gradient(120deg,#fff 0%,#f6fbf7 100%); }
+.merger-add-controls {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr) auto;
+  align-items:end;
+  gap:12px;
+}
+.merger-add-controls label {
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  color:#526b5e;
+  font-size:12px;
+  font-weight:700;
+}
+.merger-add-controls select {
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  padding:0 12px;
+  border:1px solid #dce8df;
+  border-radius:10px;
+  background:#fff;
+  color:#183c31;
+  font:inherit;
+  font-size:13px;
+}
+.merger-add-controls select:focus { outline:2px solid rgba(8,127,91,.18); border-color:#087f5b; }
+.merger-add-plus { align-self:center; padding-top:20px; text-align:center; color:#087f5b; font-size:22px; font-weight:800; }
+.merger-add-button { min-height:44px; white-space:nowrap; }
+.merger-add-help { margin:12px 0 0; color:#7b8b82; font-size:12px; }
+.candidate-top span { color:#71847b; }
+.candidate-top strong { color:#087f5b; }
+@media(max-width:760px) {
+  .hero-banner { min-height:270px; padding:26px 22px; }
+  .hero-photo {
+    width:100%;
+    opacity:1;
+    background-image:linear-gradient(100deg,rgba(3,66,47,.94),rgba(4,91,84,.78)),url("https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=85");
+  }
+  .hero-banner h1 { white-space:normal; font-size:clamp(24px,6vw,32px); }
+  .merger-add-controls { grid-template-columns:1fr; }
+  .merger-add-plus { display:none; }
+  .merger-add-button { width:100%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .hero-banner::before,.hero-banner::after { animation:none!important; }
+}
