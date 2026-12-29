@@ -28,7 +28,7 @@ interface Observation {
 }
 
 const NO_CACHE = { "Cache-Control": "no-store" };
-const CACHE_TTL = 86400; // 24시간 (필요시 3600 = 1시간 등으로 변경)
+const CACHE_TTL = 604800; // 24시간 (필요시 3600 = 1시간 등으로 변경)
 
 // ── Cloudflare Cache API 헬퍼 ────────────────
 async function cachedJson(
