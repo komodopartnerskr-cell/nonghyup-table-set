@@ -1460,3 +1460,153 @@ body,html,#root,.app,.container,main { background-color:#fff!important; }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none!important; }
 }
+
+
+/* Financial analytics: fast lookup and unmistakable selected institution */
+.analytics-toolbar-enhanced {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:14px;
+  padding:16px;
+  border:1px solid #dcebe2;
+  border-radius:16px;
+  background:linear-gradient(110deg,#ffffff 0%,#f5fbf7 58%,#f2f8fc 100%);
+}
+.analytics-select-row {
+  display:grid;
+  grid-template-columns:minmax(130px,.8fr) minmax(150px,1fr) minmax(260px,2fr);
+  gap:10px;
+}
+.analytics-select-field {
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  min-width:0;
+  color:#426455;
+  font-size:11px;
+  font-weight:800;
+}
+.analytics-select-field select {
+  width:100%;
+  min-width:0;
+  height:43px;
+  padding:0 12px;
+  border:1px solid #d7e6dc;
+  border-radius:10px;
+  outline:none;
+  background:#fff;
+  color:#183c31;
+  font-size:13px;
+  font-weight:650;
+}
+.analytics-select-field select:focus {
+  border-color:#0b947b;
+  box-shadow:0 0 0 3px rgba(11,148,123,.12);
+}
+.analytics-search-wrap { position:relative; width:100%; }
+.analytics-search-wrap .analytics-search {
+  width:100%;
+  height:44px;
+  border:1px solid #d7e6dc;
+  border-radius:11px;
+  background:#fff;
+  padding:0 14px;
+  color:#183c31;
+  font-size:13px;
+}
+.analytics-search-wrap .analytics-search:focus {
+  border-color:#0b947b;
+  outline:none;
+  box-shadow:0 0 0 3px rgba(11,148,123,.12);
+}
+.analytics-search-results {
+  position:absolute;
+  z-index:30;
+  top:calc(100% + 7px);
+  left:0;
+  right:0;
+  max-height:320px;
+  overflow:auto;
+  padding:7px;
+  border:1px solid #dce9e1;
+  border-radius:13px;
+  background:#fff;
+  box-shadow:0 16px 36px rgba(19,67,48,.15);
+}
+.analytics-search-count {
+  padding:7px 9px 9px;
+  color:#71847b;
+  font-size:11px;
+  font-weight:700;
+}
+.analytics-search-results button {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  padding:10px 11px;
+  border:0;
+  border-radius:8px;
+  background:#fff;
+  color:#183c31;
+  text-align:left;
+  cursor:pointer;
+}
+.analytics-search-results button:hover {
+  background:linear-gradient(100deg,#eaf7ef,#eef7fc);
+}
+.analytics-search-results button strong { font-size:12px; }
+.analytics-search-results button span {
+  color:#71847b;
+  font-size:11px;
+  white-space:nowrap;
+}
+.analytics-selected-chip {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  padding:10px 12px;
+  border:1px solid #c8e6d2;
+  border-radius:10px;
+  background:linear-gradient(100deg,#e8f8ee,#e9f5fb);
+  color:#087f5b;
+  font-size:12px;
+}
+.analytics-selected-chip strong { color:#075b42; font-size:13px; }
+.analytics-selected-chip > span:not(.selected-pulse) { color:#5b7668; }
+.analytics-selected-chip button {
+  margin-left:auto;
+  border:1px solid #bddbc8;
+  border-radius:7px;
+  padding:5px 9px;
+  background:#fff;
+  color:#087f5b;
+  font-size:11px;
+  font-weight:800;
+  cursor:pointer;
+}
+.selected-pulse {
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  background:#f4b400;
+  box-shadow:0 0 0 4px rgba(244,180,0,.18),0 0 10px rgba(244,180,0,.65);
+}
+.analytics-toolbar-enhanced .analytics-chips,
+.analytics-toolbar-enhanced .sub-tabs {
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+}
+.analytics-toolbar-enhanced .quick-chip,
+.analytics-toolbar-enhanced .sub-tab {
+  border-radius:9px;
+}
+@media(max-width:760px) {
+  .analytics-select-row { grid-template-columns:1fr; }
+  .analytics-selected-chip { align-items:flex-start; }
+  .analytics-search-results button { align-items:flex-start; flex-direction:column; gap:3px; }
+}
