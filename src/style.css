@@ -1330,3 +1330,133 @@ body { color:#183c31; }
 @media(prefers-reduced-motion:reduce) {
   .hero-banner::before,.hero-banner::after { animation:none!important; }
 }
+
+
+/* COOP INSIGHT — white canvas + Nonghyup green/blue gradients */
+:root {
+  --color-bg:#ffffff;
+  --color-surface:#ffffff;
+  --color-ink:#183c31;
+  --color-ink-soft:#71847b;
+  --color-sand:#e8f0eb;
+  --color-sand-deep:#d9e8df;
+  --color-sage:#a7d2b3;
+  --color-sage-deep:#087f5b;
+  --ci-blue:#1677b8;
+  --ci-teal:#0b947b;
+  --ci-violet:#3c83bd;
+  --ci-ink:#183c31;
+  --ci-muted:#71847b;
+  --ci-line:#e2ebe5;
+}
+html,body,#root,.app,main,.container,.page,.content,.dashboard-shell {
+  background:#fff!important;
+}
+body { color:#183c31; }
+.top-bar,.top-nav,.nav-shell {
+  background:#fff!important;
+  border-bottom:1px solid #e5ece7;
+  box-shadow:0 3px 18px rgba(18,75,54,.035);
+}
+.nav-tab {
+  position:relative;
+  color:#667b70;
+  transition:color .2s ease,background .2s ease;
+}
+.nav-tab:hover { color:#087f5b; }
+.nav-tab.active {
+  color:#087f5b!important;
+  font-weight:800;
+  background:linear-gradient(180deg,rgba(8,127,91,.055),rgba(22,119,184,.025));
+}
+.nav-tab.active::after {
+  height:4px!important;
+  border-radius:8px 8px 0 0;
+  background:linear-gradient(90deg,#087f5b 0%,#0b947b 48%,#1677b8 100%)!important;
+  box-shadow:0 -2px 10px rgba(8,127,91,.16);
+}
+.hero-banner {
+  background:linear-gradient(112deg,#075b42 0%,#087e78 52%,#176bb0 100%);
+}
+.insight-heading {
+  background:linear-gradient(105deg,#edf8f0 0%,#f5fbf8 48%,#edf6fc 100%);
+  border:1px solid #dcece2;
+}
+.insight-heading::before {
+  background:linear-gradient(90deg,#087f5b,#0b947b,#1677b8);
+}
+.insight-kpi,.risk-score-card,.spark-card,.panel,.candidate-card,.institution-card {
+  background:#fff!important;
+  border:1px solid #e4ece7;
+  box-shadow:0 5px 22px rgba(20,75,54,.045);
+}
+.panel-head {
+  border-image:linear-gradient(90deg,#087f5b,#0b947b,#1677b8) 1;
+}
+.panel-head h2 { color:#183c31; }
+.insight-kpi strong,.spark-value { color:#183c31; }
+.insight-kpi::before,.risk-score-card::before {
+  background:linear-gradient(90deg,#087f5b,#0b947b,#1677b8)!important;
+}
+button:not(.nav-tab):not(.hero-action):not(.rank-item):not(.tile-cell):not(.chip-reset):not(.quick-chip):not(.sub-tab):not(.modal-close) {
+  transition:transform .18s ease,box-shadow .18s ease,background .18s ease;
+}
+.btn-primary,.merger-add-button,.compare-action,.primary-button {
+  color:#fff!important;
+  border:0!important;
+  background:linear-gradient(105deg,#087f5b 0%,#0b947b 52%,#1677b8 100%)!important;
+  box-shadow:0 6px 16px rgba(8,127,91,.16);
+}
+.btn-primary:hover,.merger-add-button:hover,.compare-action:hover,.primary-button:hover {
+  transform:translateY(-1px);
+  box-shadow:0 9px 22px rgba(8,127,91,.23);
+}
+.quick-chip.active,.sub-tab.active,.filter-chip.active {
+  color:#fff!important;
+  border-color:transparent!important;
+  background:linear-gradient(100deg,#087f5b,#0b947b 55%,#1677b8)!important;
+  box-shadow:0 4px 12px rgba(8,127,91,.14);
+}
+.method-tag,.benchmark-score {
+  color:#087f5b;
+  background:linear-gradient(100deg,#e8f6ec,#eaf5fb);
+  border:1px solid #d7eae0;
+}
+.position-card.blue,.position-card.teal {
+  background:linear-gradient(140deg,#edf8f0,#f4fbfa 65%,#eef7fc)!important;
+  border-color:#d9eae0;
+}
+.position-card.violet {
+  background:linear-gradient(140deg,#eef7f5,#edf5fc)!important;
+  border-color:#dce9ee;
+}
+.position-card.red {
+  background:linear-gradient(140deg,#fff4f0,#fffafa)!important;
+  border-color:#f1ded8;
+}
+.risk-score-card.high { background:linear-gradient(135deg,#fff2ef,#fff)!important; }
+.risk-score-card.medium { background:linear-gradient(135deg,#fff8e9,#fff)!important; }
+.risk-score-card.low { background:linear-gradient(135deg,#edf8f0,#fff)!important; }
+.risk-score-card.neutral { background:linear-gradient(135deg,#eef7fb,#fff)!important; }
+.rank-item {
+  background:linear-gradient(105deg,#f7fbf8,#fff 58%,#f5f9fc);
+  border:1px solid #e3ece6;
+}
+.rank-item:hover { border-color:#9ccbb0; background:linear-gradient(100deg,#eaf7ef,#f1f8fb); }
+.insight-table tbody tr:hover { background:linear-gradient(90deg,#f0f8f2,#f2f8fb); }
+.chart-tooltip {
+  background:#fff!important;
+  border:1px solid #dce9e1;
+  box-shadow:0 12px 30px rgba(15,65,45,.12);
+}
+.merger-add-panel {
+  background:linear-gradient(110deg,#fff 0%,#f3faf5 58%,#f2f8fc 100%)!important;
+  border-color:#dcebe2;
+}
+.spark-card:hover,.panel:hover {
+  border-color:#c8dfd0;
+}
+body,html,#root,.app,.container,main { background-color:#fff!important; }
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition:none!important; }
+}
