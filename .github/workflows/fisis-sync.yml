@@ -1,25 +1,35 @@
-name: FISIS Sync
+name: FISIS Sync (Matrix)
 
 on:
   workflow_dispatch:
-    inputs:
-      start_annual:
-        description: '연간 시작 (YYYYMM)'
-        default: '202112'
-      end_annual:
-        description: '연간 종료 (YYYYMM)'
-        default: '202512'
-      start_quarter:
-        description: '분기 시작 (YYYYMM)'
-        default: '202201'
-      end_quarter:
-        description: '분기 종료 (YYYYMM)'
-        default: '202612'
 
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - { region: "농협(강원)", slug: gangwon }
+          - { region: "농협(경기)", slug: gyeonggi }
+          - { region: "농협(경남)", slug: gyeongnam }
+          - { region: "농협(경북)", slug: gyeongbuk }
+          - { region: "농협(전남)", slug: jeonnam }
+          - { region: "농협(전북)", slug: jeonbuk }
+          - { region: "농협(충남)", slug: chungnam }
+          - { region: "농협(충북)", slug: chungbuk }
+          - { region: "농협(제주)", slug: jeju }
+          - { region: "농협(서울)", slug: seoul }
+          - { region: "농협(부산)", slug: busan }
+          - { region: "농협(대구)", slug: daegu }
+          - { region: "농협(인천)", slug: incheon }
+          - { region: "농협(광주)", slug: gwangju }
+          - { region: "농협(대전)", slug: daejeon }
+          - { region: "농협(울산)", slug: ulsan }
+          - { region: "농협(세종)", slug: sejong }
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,53 +39,49 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Step 1 - Discover FISIS catalogs
-        env:
-          FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
-        run: python scripts/discover_fisis.py
-
-      - name: Step 2 - Fetch company catalog
+      - name: Fetch company catalog
         env:
           FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
         run: python scripts/fisis_sync.py --out data/fisis
 
-      - name: Step 3 - Auto-build finance_codes.json (exclude 폐)
+      - name: Build finance_codes for region
         run: |
-          python - <<'PY'
-          import json
+          python - <<PY
+          import json, os
           from pathlib import Path
+          region = "${{ matrix.region }}"
           src = Path("data/fisis/nonghyup_candidates_review.json")
-          if not src.exists():
-              raise SystemExit("nonghyup_candidates_review.json not found")
-          candidates = json.loads(src.read_text(encoding="utf-8"))
+          cands = json.loads(src.read_text(encoding="utf-8"))
           codes = sorted({
-              c["finance_cd"] for c in candidates
-              if c.get("finance_cd") and "폐" not in (c.get("finance_nm") or "")
+              c["finance_cd"] for c in cands
+              if c.get("finance_cd")
+              and "폐" not in (c.get("finance_nm") or "")
+              and region in (c.get("finance_path") or "")
           })
-          out = Path("data/finance_codes.json")
-          out.write_text(json.dumps(codes, ensure_ascii=False, indent=2), encoding="utf-8")
-          print(f"finance_codes.json written: {len(codes)} codes (closed excluded)")
+          Path("data/finance_codes.json").write_text(
+              json.dumps(codes, ensure_ascii=False), encoding="utf-8"
+          )
+          print(f"{region}: {len(codes)} codes")
           PY
 
-      - name: Step 4 - Full FISIS sync (all active coops)
+      - name: Run sync for region
         env:
           FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
-          IMPORT_TOKEN: ${{ secrets.IMPORT_TOKEN }}
-          API_BASE_URL: ${{ secrets.API_BASE_URL }}
         run: |
           python scripts/fisis_sync.py \
             --out data/fisis \
             --finance-codes data/finance_codes.json \
             --metrics metrics.json \
-            --start-annual "${{ inputs.start_annual }}" \
-            --end-annual "${{ inputs.end_annual }}" \
-            --start-quarter "${{ inputs.start_quarter }}" \
-            --end-quarter "${{ inputs.end_quarter }}"
+            --delay 0.05 \
+            --start-annual 202312 \
+            --end-annual 202512 \
+            --start-quarter 202301 \
+            --end-quarter 202612
 
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fisis-data
+          name: fisis-${{ matrix.slug }}
           path: data/fisis/
           if-no-files-found: warn
