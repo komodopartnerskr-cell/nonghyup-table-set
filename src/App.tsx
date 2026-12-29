@@ -35,7 +35,7 @@ const TIER_COLORS = ["#0052FF", "#3B7BFF", "#7AA6FF", "#CBD5E1"];
 
 /**
  * 원본 DB/API 값의 1단위가 실제 몇 '원'인지 지정합니다.
- * - worker.ts에서 이미 '원' 단위로 내려오므로: 1
+ * worker.ts에서 이미 '원' 단위로 내려오므로: 1
  */
 const UNIT_TO_WON = 1;
 
@@ -49,7 +49,6 @@ function toEok(v: number | null | undefined): number {
   return won == null ? 0 : won / 100_000_000;
 }
 
-/* 숫자 천 단위 쉼표 보장 포맷터 */
 function fmtNumber(v: number | null | undefined, digits = 0): string {
   if (v == null || !Number.isFinite(v)) return "—";
   return v.toLocaleString("ko-KR", {
@@ -197,7 +196,6 @@ export default function App() {
     return [...map.values()].sort((a, b) => b.assets - a.assets);
   }, [data]);
 
-  /* 자산 규모 세그먼트별 집계 (원화 기준) */
   const tierStats = useMemo(() => {
     const tiers = [
       { label: "초대형 (1조+)", minEok: 10_000, maxEok: Infinity, assets: 0, count: 0, ni: 0 },
@@ -223,7 +221,6 @@ export default function App() {
     }));
   }, [activeRows]);
 
-  /* 당기순이익 Top 5 조합 */
   const topProfitRows = useMemo(() => {
     return [...activeRows]
       .sort((a, b) => (valueOf(b, "SQ005:A") ?? 0) - (valueOf(a, "SQ005:A") ?? 0))
@@ -237,7 +234,6 @@ export default function App() {
       }));
   }, [activeRows]);
 
-  /* 재무구조 비교 */
   const structureStats = useMemo(() => {
     if (!summary) return [];
     return [
@@ -247,7 +243,6 @@ export default function App() {
     ];
   }, [summary]);
 
-  /* 미니 스파크바용 데이터 */
   const sparkData = useMemo(() => {
     const base = regionStats.slice(0, 12);
     return {
@@ -281,8 +276,6 @@ export default function App() {
 
   return (
     <div className="app">
-      <div className="hero-backdrop" />
-
       <header className="top-bar">
         <div className="top-bar-inner">
           <div className="meta-status">
