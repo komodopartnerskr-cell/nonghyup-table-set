@@ -740,7 +740,7 @@ export default function App() {
                   <div className="panel-head">
                     <div>
                       <h2>듀퐁(DuPont) 수익성 분해</h2>
-                      <p>선택 범위 합산 기준 · ROE가 본업 수익성(ROA)과 레버리지(자기자본승수) 중 어디서 나오는지 보여줍니다</p>
+                      <p>선택 범위 합산 기준 · ROA와 자기자본승수로 ROE를 분해하는 2단계 분석입니다</p>
                     </div>
                   </div>
                   <div className="dupont-equation">
@@ -1081,7 +1081,7 @@ export default function App() {
                 <section className="insight-heading"><div><span className="eyebrow-dark">DATA QUALITY / COVERAGE</span><h2>분석에 사용되는 데이터 상태</h2><p>지표별 수집 범위와 최신 기준월을 확인합니다.</p></div><div className="insight-heading-meta">{fmtNumber(activeRows.length)}개 조합 기준</div></section>
                 <section className="insight-kpi-grid">
                   <div className="insight-kpi"><span>대상 조합</span><strong>{fmtNumber(activeRows.length)}개</strong><small>현재 선택 범위</small></div>
-                  <div className="insight-kpi"><span>기준월 관측 수</span><strong>{fmtNumber(data?.base_months.length??0)}개</strong><small>DB에서 반환된 고유 기준월</small></div>
+                  <div className="insight-kpi"><span>확인된 기준월 수</span><strong>{fmtNumber(data?.base_months.length??0)}개</strong><small>DB에서 반환된 고유 기준월</small></div>
                   <div className="insight-kpi"><span>최신 기준월</span><strong>{(data?.base_months.slice().sort() ?? []).slice(-1)[0] ?? "—"}</strong><small>전체 관측치 기준</small></div>
                   <div className="insight-kpi"><span>분석 지표</span><strong>{dataQuality.length}개</strong><small>핵심 재무지표</small></div>
                 </section>
