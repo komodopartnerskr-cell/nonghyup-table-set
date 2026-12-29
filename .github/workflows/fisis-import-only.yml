@@ -1,0 +1,36 @@
+name: FISIS Import Only
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Artifacts가 있는 실행의 Run ID'
+        required: true
+        type: string
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Download artifacts from source run
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: fisis-sync.yml
+          run_id: ${{ inputs.run_id }}
+          path: artifacts/
+          workflow_conclusion: ''
+
+      - name: Merge and import to D1
+        env:
+          IMPORT_TOKEN: ${{ secrets.IMPORT_TOKEN }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: python scripts/import_to_d1.py
