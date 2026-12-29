@@ -1,13 +1,5 @@
 [
   {"list_no": "SQ003", "account_cd": "A", "unit": "천원", "value_field": "a"},
-  {"list_no": "SQ003", "account_cd": "A3", "unit": "천원", "value_field": "a"},
   {"list_no": "SQ004", "account_cd": "A4", "unit": "천원", "value_field": "a"},
-  {"list_no": "SQ004", "account_cd": "AA", "unit": "천원", "value_field": "a"},
-  {"list_no": "SQ005", "account_cd": "A1", "unit": "천원", "value_field": "a"},
-  {"list_no": "SQ005", "account_cd": "A3", "unit": "천원", "value_field": "a"},
-  {"list_no": "SQ005", "account_cd": "A", "unit": "천원", "value_field": "a"},
-  {"list_no": "SQ007", "account_cd": "C", "unit": "%", "value_field": "a"},
-  {"list_no": "SQ008", "account_cd": "C", "unit": "%", "value_field": "a"},
-  {"list_no": "SQ008", "account_cd": "D", "unit": "%", "value_field": "a"},
-  {"list_no": "SQ009", "account_cd": "C", "unit": "%", "value_field": "a"}
+  {"list_no": "SQ005", "account_cd": "A", "unit": "천원", "value_field": "a"}
 ]
