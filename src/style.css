@@ -1610,3 +1610,57 @@ body,html,#root,.app,.container,main { background-color:#fff!important; }
   .analytics-selected-chip { align-items:flex-start; }
   .analytics-search-results button { align-items:flex-start; flex-direction:column; gap:3px; }
 }
+
+
+/* Brand balance: use blue-green gradients only on signature elements */
+.hero-banner {
+  background:linear-gradient(112deg,#075b42 0%,#087f83 48%,#176bb0 100%)!important;
+}
+.nav-tab.active {
+  background:#f3f8f5!important;
+}
+.nav-tab.active::after {
+  background:linear-gradient(90deg,#087f5b 0%,#0b947b 48%,#1677b8 100%)!important;
+}
+.hero-action.primary,.btn-primary,.merger-add-button,.compare-action,.primary-button {
+  background:linear-gradient(105deg,#087f5b 0%,#0b947b 52%,#1677b8 100%)!important;
+}
+/* Content canvas and ordinary cards stay clean white, not gradient-filled */
+.insight-heading,
+.analytics-toolbar-enhanced,
+.insight-kpi,
+.risk-score-card,
+.spark-card,
+.panel,
+.candidate-card,
+.institution-card,
+.rank-item,
+.position-card,
+.merger-add-panel {
+  background:#fff!important;
+}
+.insight-heading { border:1px solid #e4ece7; }
+.panel-head {
+  border-image:none!important;
+  border-bottom:1px solid #e7eee9;
+}
+.insight-kpi::before {
+  background:linear-gradient(90deg,#087f5b 0%,#0b947b 52%,#1677b8 100%)!important;
+}
+.risk-score-card::before { background:#0b947b!important; }
+.quick-chip.active,.sub-tab.active,.filter-chip.active {
+  background:#087f5b!important;
+  border-color:#087f5b!important;
+  box-shadow:0 3px 10px rgba(8,127,91,.12);
+}
+.analytics-search-results button:hover { background:#f0f7f3!important; }
+.analytics-selected-chip {
+  background:#eef7f2!important;
+  border-color:#cfe4d7;
+}
+.method-tag,.benchmark-score {
+  background:#eef7f2!important;
+}
+.rank-item:hover { background:#f5faf7!important; }
+.insight-table tbody tr:hover { background:#f4f9f6!important; }
+.merger-add-panel { border-color:#e1ebe5!important; }
