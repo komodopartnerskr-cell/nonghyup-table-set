@@ -174,6 +174,10 @@ export default function App() {
   const [scatterQuery, setScatterQuery] = useState("");
   const [scatterMode, setScatterMode] = useState<"ALL" | "RISK" | "PROFIT" | "MEGA">("ALL");
   const [scatterLimit, setScatterLimit] = useState<60 | 150 | 350>(150);
+  const [scatterAppliedQuery, setScatterAppliedQuery] = useState("");
+  const [analyticsRegion, setAnalyticsRegion] = useState("ALL");
+  const [analyticsCity, setAnalyticsCity] = useState("ALL");
+  const [analyticsInstitutionCd, setAnalyticsInstitutionCd] = useState("");
 
   async function loadDashboard(force = false) {
     setError(null);
@@ -212,6 +216,10 @@ export default function App() {
 
   useEffect(() => { loadDashboard(false); }, []);
   useEffect(() => { try { localStorage.setItem("coop_insight_manual_merger_pairs", JSON.stringify(manualMergerPairs)); } catch {} }, [manualMergerPairs]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setScatterAppliedQuery(scatterQuery.trim()), 220);
+    return () => window.clearTimeout(timer);
+  }, [scatterQuery]);
 
   const filtered = useMemo(() => {
     if (!data) return [];
@@ -302,38 +310,42 @@ export default function App() {
     });
   }, [activeRows]);
 
+  const analyticsCities = useMemo(() => {
+    const cities = analyticsPoints.filter((p) => analyticsRegion === "ALL" || p.region === analyticsRegion).map((p) => p.city.trim()).filter(Boolean);
+    return [...new Set(cities)].sort((a,b)=>a.localeCompare(b,"ko"));
+  }, [analyticsPoints, analyticsRegion]);
+
+  const analyticsInstitutions = useMemo(() => analyticsPoints.filter((p) =>
+    (analyticsRegion === "ALL" || p.region === analyticsRegion) && (analyticsCity === "ALL" || p.city.trim() === analyticsCity)
+  ), [analyticsPoints, analyticsRegion, analyticsCity]);
+
+  const selectedAnalyticsInstitution = useMemo(() => analyticsPoints.find((p) => p.cd === analyticsInstitutionCd) ?? null, [analyticsPoints, analyticsInstitutionCd]);
+
+  const matchedAnalyticsInstitutions = useMemo(() => {
+    const query = scatterAppliedQuery.toLocaleLowerCase().replace(/\\s+/g,"");
+    if (!query) return [];
+    return analyticsPoints.filter((p) => [p.name,p.city,p.region,p.cd].some((v)=>String(v ?? "").toLocaleLowerCase().replace(/\\s+/g,"").includes(query))).slice(0,30);
+  }, [analyticsPoints, scatterAppliedQuery]);
+
   const filteredAnalytics = useMemo(() => {
-    let rows = analyticsPoints;
-    if (scatterMode === "RISK") {
-      rows = rows.filter((p) => (p.roa ?? 0) < 0 || (p.npl ?? 0) >= 3 || (p.ldr ?? 0) >= 100 || (p.netIncome ?? 0) < 0);
-    } else if (scatterMode === "PROFIT") {
-      rows = rows.filter((p) => (p.roa ?? 0) >= 0.5);
-    } else if (scatterMode === "MEGA") {
-      rows = rows.filter((p) => p.assetsEok >= 10_000);
-    }
+    let rows = analyticsInstitutions;
+    if (scatterMode === "RISK") rows = rows.filter((p) => (p.roa ?? 0) < 0 || (p.npl ?? 0) >= 3 || (p.ldr ?? 0) >= 100 || (p.netIncome ?? 0) < 0);
+    else if (scatterMode === "PROFIT") rows = rows.filter((p) => (p.roa ?? 0) >= 0.5);
+    else if (scatterMode === "MEGA") rows = rows.filter((p) => p.assetsEok >= 10_000);
     return rows;
-  }, [analyticsPoints, scatterMode]);
+  }, [analyticsInstitutions, scatterMode]);
 
-  const scatterKeyword = scatterQuery.trim();
-  const isScatterMatch = (name: string) => !scatterKeyword || name.includes(scatterKeyword);
+  const scatterKeyword = scatterAppliedQuery.toLocaleLowerCase().replace(/\\s+/g,"");
+  const isScatterMatch = (p: typeof analyticsPoints[number]) => Boolean(scatterKeyword) && [p.name,p.city,p.region,p.cd].some((v)=>String(v ?? "").toLocaleLowerCase().replace(/\\s+/g,"").includes(scatterKeyword));
+  const prioritizeSelected = (rows: typeof analyticsPoints) => {
+    const selected = rows.find((p)=>p.cd===analyticsInstitutionCd);
+    const rest = rows.filter((p)=>p.cd!==analyticsInstitutionCd).slice(0, selected ? scatterLimit-1 : scatterLimit);
+    return selected ? [selected,...rest] : rest;
+  };
 
-  const dupontScatter = useMemo(() => {
-    return filteredAnalytics
-      .filter((p) => p.mult != null && p.mult > 0 && p.mult < 35 && p.roa != null && p.roa > -10 && p.roa < 10)
-      .slice(0, scatterLimit);
-  }, [filteredAnalytics, scatterLimit]);
-
-  const sizeProfitScatter = useMemo(() => {
-    return filteredAnalytics
-      .filter((p) => p.assetsEok >= 100 && p.roa != null && p.roa > -10 && p.roa < 10)
-      .slice(0, scatterLimit);
-  }, [filteredAnalytics, scatterLimit]);
-
-  const riskMatrixScatter = useMemo(() => {
-    return filteredAnalytics
-      .filter((p) => p.ldr != null && p.ldr > 0 && p.ldr < 250 && p.npl != null && p.npl >= 0 && p.npl < 25)
-      .slice(0, scatterLimit);
-  }, [filteredAnalytics, scatterLimit]);
+  const dupontScatter = useMemo(() => prioritizeSelected(filteredAnalytics.filter((p) => p.mult != null && p.mult > 0 && p.mult < 35 && p.roa != null && p.roa > -10 && p.roa < 10)), [filteredAnalytics, scatterLimit, analyticsInstitutionCd]);
+  const sizeProfitScatter = useMemo(() => prioritizeSelected(filteredAnalytics.filter((p) => p.assetsEok >= 100 && p.roa != null && p.roa > -10 && p.roa < 10)), [filteredAnalytics, scatterLimit, analyticsInstitutionCd]);
+  const riskMatrixScatter = useMemo(() => prioritizeSelected(filteredAnalytics.filter((p) => p.ldr != null && p.ldr > 0 && p.ldr < 250 && p.npl != null && p.npl >= 0 && p.npl < 25)), [filteredAnalytics, scatterLimit, analyticsInstitutionCd]);
 
   const regionStats = useMemo(() => {
     if (!data) return [];
@@ -734,14 +746,26 @@ export default function App() {
                   </div>
                 </section>
 
-                <div className="analytics-toolbar">
-                  <input
-                    className="analytics-search"
-                    type="search"
-                    placeholder="차트 내 농협 검색 하이라이트"
-                    value={scatterQuery}
-                    onChange={(e) => setScatterQuery(e.target.value)}
-                  />
+                <div className="analytics-toolbar analytics-toolbar-enhanced">
+                  <div className="analytics-select-row">
+                    <label className="analytics-select-field"><span>권역</span><select value={analyticsRegion} onChange={(e)=>{setAnalyticsRegion(e.target.value);setAnalyticsCity("ALL");setAnalyticsInstitutionCd("");}}>
+                      <option value="ALL">전국 권역</option>{VALID_REGIONS.map((r)=><option key={r} value={r}>{r}</option>)}
+                    </select></label>
+                    <label className="analytics-select-field"><span>시·군</span><select value={analyticsCity} onChange={(e)=>{setAnalyticsCity(e.target.value);setAnalyticsInstitutionCd("");}}>
+                      <option value="ALL">전체 시·군</option>{analyticsCities.map((city)=><option key={city} value={city}>{city}</option>)}
+                    </select></label>
+                    <label className="analytics-select-field institution-select-field"><span>농협 선택</span><select value={analyticsInstitutionCd} onChange={(e)=>setAnalyticsInstitutionCd(e.target.value)}>
+                      <option value="">농협을 선택하세요</option>{analyticsInstitutions.map((p)=><option key={p.cd} value={p.cd}>{p.name} · {p.city || "지역 미상"}</option>)}
+                    </select></label>
+                  </div>
+                  <div className="analytics-search-wrap">
+                    <input className="analytics-search" type="search" placeholder="농협명·시군명·권역·코드 검색 (예: 부천)" value={scatterQuery} onChange={(e)=>{setScatterQuery(e.target.value);setAnalyticsInstitutionCd("");}} />
+                    {scatterAppliedQuery && <div className="analytics-search-results">
+                      <div className="analytics-search-count">{matchedAnalyticsInstitutions.length ? matchedAnalyticsInstitutions.length+"개 검색 결과 · 선택하면 차트에서 강조" : "검색 결과가 없습니다. 권역·시군 선택을 확인해 주세요."}</div>
+                      {matchedAnalyticsInstitutions.slice(0,8).map((p)=><button type="button" key={p.cd} onClick={()=>{setAnalyticsRegion(p.region);setAnalyticsCity(p.city || "ALL");setAnalyticsInstitutionCd(p.cd);setScatterQuery("");setScatterAppliedQuery("");}}><strong>{p.name}</strong><span>{p.region} · {p.city || "시·군 미상"}</span></button>)}
+                    </div>}
+                  </div>
+                  {analyticsInstitutionCd && selectedAnalyticsInstitution && <div className="analytics-selected-chip"><span className="selected-pulse"/>선택됨 <strong>{selectedAnalyticsInstitution.name}</strong><span>{selectedAnalyticsInstitution.region} · {selectedAnalyticsInstitution.city}</span><button type="button" onClick={()=>setAnalyticsInstitutionCd("")}>선택 해제</button></div>}
                   <div className="analytics-chips">
                     {([["ALL", "전체"], ["RISK", "적자·주의"], ["PROFIT", "고수익 알짜"], ["MEGA", "초대형 (1조+)"]] as const).map(([key, label]) => (
                       <button
@@ -798,16 +822,16 @@ export default function App() {
                           }} />
                           <Scatter data={dupontScatter} onClick={(node: any) => node?.cd && openDetail(node.cd)}>
                             {dupontScatter.map((p, i) => {
-                              const matched = isScatterMatch(p.name);
-                              const highlighted = Boolean(scatterKeyword) && matched;
+                              const matched = isScatterMatch(p);
+                              const highlighted = Boolean(analyticsInstitutionCd) ? p.cd === analyticsInstitutionCd : Boolean(scatterKeyword) && matched;
                               return (
                                 <Cell
                                   key={i}
                                   fill={(p.roa ?? 0) < 0 ? SW_TERRA_DEEP : SW_SAGE_DEEP}
-                                  fillOpacity={highlighted ? 1 : matched ? 0.92 : 0.34}
-                                  stroke={highlighted ? SW_INK : "#FFFFFF"}
-                                  strokeWidth={highlighted ? 2.5 : 0.8}
-                                  style={{ cursor: "pointer" }}
+                                  fillOpacity={highlighted ? 1 : scatterKeyword && !matched ? 0.12 : 0.55}
+                                  stroke={highlighted ? "#F4B400" : "#FFFFFF"}
+                                  strokeWidth={highlighted ? 4 : 0.8}
+                                  style={{ cursor: "pointer", filter: highlighted ? "drop-shadow(0 0 5px rgba(244,180,0,.95))" : undefined }}
                                 />
                               );
                             })}
@@ -853,16 +877,16 @@ export default function App() {
                           }} />
                           <Scatter data={sizeProfitScatter} onClick={(node: any) => node?.cd && openDetail(node.cd)}>
                             {sizeProfitScatter.map((p, i) => {
-                              const matched = isScatterMatch(p.name);
-                              const highlighted = Boolean(scatterKeyword) && matched;
+                              const matched = isScatterMatch(p);
+                              const highlighted = Boolean(analyticsInstitutionCd) ? p.cd === analyticsInstitutionCd : Boolean(scatterKeyword) && matched;
                               return (
                                 <Cell
                                   key={i}
                                   fill={(p.roa ?? 0) < 0 ? SW_TERRA : SW_SAGE_DEEP}
-                                  fillOpacity={highlighted ? 1 : matched ? 0.72 : 0.08}
-                                  stroke={highlighted ? SW_INK : "#FFFFFF"}
-                                  strokeWidth={highlighted ? 2.5 : 0.8}
-                                  style={{ cursor: "pointer" }}
+                                  fillOpacity={highlighted ? 1 : scatterKeyword && !matched ? 0.10 : 0.48}
+                                  stroke={highlighted ? "#F4B400" : "#FFFFFF"}
+                                  strokeWidth={highlighted ? 4 : 0.8}
+                                  style={{ cursor: "pointer", filter: highlighted ? "drop-shadow(0 0 5px rgba(244,180,0,.95))" : undefined }}
                                 />
                               );
                             })}
@@ -901,16 +925,16 @@ export default function App() {
                         }} />
                         <Scatter data={riskMatrixScatter} onClick={(node: any) => node?.cd && openDetail(node.cd)}>
                           {riskMatrixScatter.map((p, i) => {
-                            const matched = isScatterMatch(p.name);
-                            const highlighted = Boolean(scatterKeyword) && matched;
+                            const matched = isScatterMatch(p);
+                            const highlighted = Boolean(analyticsInstitutionCd) ? p.cd === analyticsInstitutionCd : Boolean(scatterKeyword) && matched;
                             return (
                               <Cell
                                 key={i}
                                 fill={(p.npl ?? 0) >= 3 || (p.ldr ?? 0) >= 100 ? SW_TERRA_DEEP : SW_SAGE_DEEP}
-                                fillOpacity={highlighted ? 1 : matched ? 0.72 : 0.08}
-                                stroke={highlighted ? SW_INK : "#FFFFFF"}
-                                strokeWidth={highlighted ? 2.5 : 0.8}
-                                style={{ cursor: "pointer" }}
+                                fillOpacity={highlighted ? 1 : scatterKeyword && !matched ? 0.10 : 0.48}
+                                stroke={highlighted ? "#F4B400" : "#FFFFFF"}
+                                strokeWidth={highlighted ? 4 : 0.8}
+                                style={{ cursor: "pointer", filter: highlighted ? "drop-shadow(0 0 5px rgba(244,180,0,.95))" : undefined }}
                               />
                             );
                           })}
