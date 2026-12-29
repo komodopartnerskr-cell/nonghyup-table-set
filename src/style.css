@@ -846,3 +846,39 @@ button, input, select { font-family: inherit; }
 .delta-card strong { display: block; font-size: 15px; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .delta-card strong.up { color: var(--color-sage-deep); }
 .delta-card strong.down { color: var(--color-terracotta-deep); }
+
+/* ── Analytics Filter Bar ── */
+.analytics-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-sand-deep);
+  border-radius: var(--radius-card);
+  padding: 12px 16px;
+}
+
+.analytics-search {
+  height: 36px;
+  min-width: 210px;
+  padding: 0 10px;
+  border: none;
+  border-bottom: 1px solid var(--color-sand-deep);
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 13px;
+}
+
+.analytics-search:focus {
+  outline: none;
+  border-bottom: 2px solid var(--color-terracotta-deep);
+}
+
+.analytics-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
