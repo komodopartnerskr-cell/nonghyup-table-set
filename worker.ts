@@ -1,4 +1,3 @@
-
 interface Env {
   FISIS_AUTH?: string;
   FISIS_BASE_URL?: string;
@@ -29,6 +28,16 @@ interface Observation {
 }
 
 const NO_CACHE = { "Cache-Control": "no-store" };
+
+// ── 단위 보정 헬퍼 ───────────────────────────
+const WON_LIST_NOS = new Set(["SQ003", "SQ004", "SQ005"]);
+
+function normalizeUnit(listNo: string, unit?: string | null): string | null {
+  if (WON_LIST_NOS.has(listNo) && unit === "천원") {
+    return "원";
+  }
+  return unit ?? null;
+}
 
 // ── 공통 오류 처리 ───────────────────────────
 function errorResponse(message: string, status = 500): Response {
@@ -112,7 +121,7 @@ async function handleDashboard(env: Env): Promise<Response> {
         base_month: item.base_month,
         term: item.term,
         raw_value: item.raw_value,
-        unit: item.unit,
+        unit: normalizeUnit(item.list_no, item.unit),
       };
     }
 
@@ -177,10 +186,15 @@ async function handleInstitution(
       ORDER BY base_month ASC, list_no, account_cd
     `).bind(financeCd).all();
 
+    const normalized = (observations.results as any[]).map((item) => ({
+      ...item,
+      unit: normalizeUnit(item.list_no, item.unit),
+    }));
+
     return Response.json({
       institution,
-      observations: observations.results,
-      count: observations.results.length,
+      observations: normalized,
+      count: normalized.length,
     }, { headers: NO_CACHE });
 
   } catch (e) {
@@ -274,9 +288,14 @@ async function handleDb(
         ).first<{ total: number }>(),
       ]);
 
+      const normalized = (result.results as any[]).map((item) => ({
+        ...item,
+        unit: normalizeUnit(item.list_no, item.unit),
+      }));
+
       return Response.json({
-        data: result.results,
-        count: result.results.length,
+        data: normalized,
+        count: normalized.length,
         total: countResult?.total ?? 0,
         limit,
       }, { headers: NO_CACHE });
@@ -476,7 +495,7 @@ async function handleImport(
         x.base_month,
         x.value ?? null,
         x.raw_value || null,
-        x.unit || null,
+        normalizeUnit(x.list_no, x.unit),
         x.source_payload || null
       )
     );
