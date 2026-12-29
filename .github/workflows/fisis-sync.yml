@@ -1,4 +1,4 @@
-name: FISIS Sync (Matrix)
+name: FISIS Sync + Import
 
 on:
   workflow_dispatch:
@@ -13,23 +13,22 @@ jobs:
       matrix:
         include:
           - { region: "농협(강원)", slug: gangwon }
-          # ↓ 테스트 성공 후 아래 주석 해제
-          # - { region: "농협(경기)", slug: gyeonggi }
-          # - { region: "농협(경남)", slug: gyeongnam }
-          # - { region: "농협(경북)", slug: gyeongbuk }
-          # - { region: "농협(전남)", slug: jeonnam }
-          # - { region: "농협(전북)", slug: jeonbuk }
-          # - { region: "농협(충남)", slug: chungnam }
-          # - { region: "농협(충북)", slug: chungbuk }
-          # - { region: "농협(제주)", slug: jeju }
-          # - { region: "농협(서울)", slug: seoul }
-          # - { region: "농협(부산)", slug: busan }
-          # - { region: "농협(대구)", slug: daegu }
-          # - { region: "농협(인천)", slug: incheon }
-          # - { region: "농협(광주)", slug: gwangju }
-          # - { region: "농협(대전)", slug: daejeon }
-          # - { region: "농협(울산)", slug: ulsan }
-          # - { region: "농협(세종)", slug: sejong }
+          - { region: "농협(경기)", slug: gyeonggi }
+          - { region: "농협(경남)", slug: gyeongnam }
+          - { region: "농협(경북)", slug: gyeongbuk }
+          - { region: "농협(전남)", slug: jeonnam }
+          - { region: "농협(전북)", slug: jeonbuk }
+          - { region: "농협(충남)", slug: chungnam }
+          - { region: "농협(충북)", slug: chungbuk }
+          - { region: "농협(제주)", slug: jeju }
+          - { region: "농협(서울)", slug: seoul }
+          - { region: "농협(부산)", slug: busan }
+          - { region: "농협(대구)", slug: daegu }
+          - { region: "농협(인천)", slug: incheon }
+          - { region: "농협(광주)", slug: gwangju }
+          - { region: "농협(대전)", slug: daejeon }
+          - { region: "농협(울산)", slug: ulsan }
+          - { region: "농협(세종)", slug: sejong }
 
     steps:
       - name: Checkout repository
@@ -82,3 +81,29 @@ jobs:
           name: fisis-${{ matrix.slug }}
           path: data/fisis/
           if-no-files-found: warn
+
+  import:
+    needs: sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: fisis-*
+          path: artifacts/
+          merge-multiple: false
+
+      - name: Merge and import to D1
+        env:
+          IMPORT_TOKEN: ${{ secrets.IMPORT_TOKEN }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: python scripts/import_to_d1.py
