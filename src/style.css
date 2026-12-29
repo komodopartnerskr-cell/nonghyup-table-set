@@ -5,17 +5,17 @@
   --color-bg: #ffffff;
   --color-surface: #ffffff;
   --color-sand: #f5f5f5;
-  --color-sand-deep: #e0e0e0;
-  --color-sage: #00c400;
-  --color-sage-deep: #018600;
-  --color-terracotta: #ef2b2a;
-  --color-terracotta-deep: #da120d;
+  --color-sand-deep: #e7edf5;
+  --color-sage: #5aa7ff;
+  --color-sage-deep: #165dff;
+  --color-terracotta: #ff7a59;
+  --color-terracotta-deep: #e55353;
   --color-dusk: #fff6f2;
-  --color-ink: #222222;
-  --color-ink-soft: #616161;
+  --color-ink: #172b4d;
+  --color-ink-soft: #718096;
   --color-cta: #0028ac;
   --color-informative: #067dfd;
-  --color-brand-label: #0231a6;
+  --color-brand-label: #165dff;
   --color-positive-bg: #e5fce3;
   --color-informative-bg: #eef7ff;
   --color-warning-bg: #fff5f5;
@@ -993,4 +993,27 @@ button:not(.hero-action):not(:disabled):active { transform: scale(.97); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+
+/* Consistent chart palette */
+:root {
+  --chart-primary: #165dff;
+  --chart-secondary: #27b7f5;
+  --chart-tertiary: #7c5cfc;
+  --chart-positive: #00a88f;
+  --chart-warning: #f5a623;
+  --chart-negative: #e55353;
+  --chart-grid: #e7edf5;
+  --chart-muted: #a9b7ca;
+}
+.recharts-wrapper { font-family: var(--font-sans); }
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line { stroke: var(--chart-grid); }
+.recharts-cartesian-axis-tick-value { fill: #718096; }
+.recharts-tooltip-wrapper { filter: drop-shadow(0 8px 18px rgba(23,43,77,.14)); }
+.recharts-default-tooltip {
+  border: 1px solid #e7edf5 !important;
+  border-radius: 12px !important;
+  padding: 10px 13px !important;
 }
