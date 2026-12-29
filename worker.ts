@@ -28,6 +28,7 @@ interface Observation {
 }
 
 const NO_CACHE = { "Cache-Control": "no-store" };
+const DASHBOARD_CACHE = { "Cache-Control": "public, max-age=3600" }; // 1시간 캐시
 
 // ── 단위 보정 헬퍼 ───────────────────────────
 const WON_LIST_NOS = new Set(["SQ003", "SQ004", "SQ005"]);
@@ -141,7 +142,7 @@ async function handleDashboard(env: Env): Promise<Response> {
       institutions: rows,
       base_months: baseMonths,
       count: rows.length,
-    }, { headers: NO_CACHE });
+    }, { headers: DASHBOARD_CACHE });
 
   } catch (e) {
     return errorResponse(String(e));
