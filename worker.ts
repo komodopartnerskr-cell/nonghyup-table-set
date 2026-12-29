@@ -1,6 +1,4 @@
 
-// worker.ts — Cloudflare Workers 진입점 (Pages Functions 통합)
-
 interface Env {
   FISIS_AUTH?: string;
   FISIS_BASE_URL?: string;
@@ -8,22 +6,193 @@ interface Env {
   IMPORT_TOKEN?: string;
 }
 
+interface Institution {
+  finance_cd: string;
+  finance_nm: string;
+  sector_cd?: string;
+  sector_nm?: string;
+  address?: string;
+  region_name?: string;
+  city_name?: string;
+}
+
+interface Observation {
+  finance_cd: string;
+  list_no: string;
+  account_cd: string;
+  term: "Y" | "Q" | "H";
+  base_month: string;
+  value?: number | null;
+  raw_value?: string;
+  unit?: string;
+  source_payload?: string;
+}
+
+const NO_CACHE = { "Cache-Control": "no-store" };
+
+// ── 공통 오류 처리 ───────────────────────────
+function errorResponse(message: string, status = 500): Response {
+  return Response.json({ error: message }, {
+    status,
+    headers: NO_CACHE,
+  });
+}
+
 // ── /api/health ──────────────────────────────
 function handleHealth(env: Env): Response {
-  return Response.json(
-    {
-      ok: true,
-      service: "coop-insight-api",
-      fisisConfigured: Boolean(env.FISIS_AUTH),
-      databaseConfigured: Boolean(env.DB),
-      timestamp: new Date().toISOString(),
-    },
-    { headers: { "Cache-Control": "no-store" } }
-  );
+  return Response.json({
+    ok: true,
+    service: "coop-insight-api",
+    fisisConfigured: Boolean(env.FISIS_AUTH),
+    databaseConfigured: Boolean(env.DB),
+    timestamp: new Date().toISOString(),
+  }, { headers: NO_CACHE });
+}
+
+// ── /api/dashboard ───────────────────────────
+// 전국 기관 + 기관별 최신 재무지표
+async function handleDashboard(env: Env): Promise<Response> {
+  try {
+    const [institutions, latestMetrics, months] = await Promise.all([
+      env.DB!.prepare(`
+        SELECT finance_cd, finance_nm, region_name, city_name
+        FROM institutions
+        ORDER BY finance_nm
+      `).all(),
+
+      env.DB!.prepare(`
+        WITH ranked AS (
+          SELECT
+            finance_cd,
+            list_no,
+            account_cd,
+            term,
+            base_month,
+            value,
+            raw_value,
+            unit,
+            ROW_NUMBER() OVER (
+              PARTITION BY finance_cd, list_no, account_cd
+              ORDER BY base_month DESC
+            ) AS rn
+          FROM financial_observations
+        )
+        SELECT
+          finance_cd,
+          list_no,
+          account_cd,
+          term,
+          base_month,
+          value,
+          raw_value,
+          unit
+        FROM ranked
+        WHERE rn = 1
+      `).all(),
+
+      env.DB!.prepare(`
+        SELECT DISTINCT base_month
+        FROM financial_observations
+        ORDER BY base_month
+      `).all(),
+    ]);
+
+    const metricMap = new Map<string, Record<string, unknown>>();
+
+    for (const item of latestMetrics.results as any[]) {
+      if (!metricMap.has(item.finance_cd)) {
+        metricMap.set(item.finance_cd, {});
+      }
+
+      const metrics = metricMap.get(item.finance_cd)!;
+      const key = `${item.list_no}:${item.account_cd}`;
+
+      metrics[key] = {
+        value: item.value == null ? null : Number(item.value),
+        base_month: item.base_month,
+        term: item.term,
+        raw_value: item.raw_value,
+        unit: item.unit,
+      };
+    }
+
+    const rows = (institutions.results as any[]).map((item) => ({
+      finance_cd: item.finance_cd,
+      finance_nm: item.finance_nm,
+      region_name: item.region_name || "",
+      city_name: item.city_name || "",
+      metrics: metricMap.get(item.finance_cd) || {},
+    }));
+
+    const baseMonths = (months.results as any[])
+      .map((item) => item.base_month)
+      .filter(Boolean);
+
+    return Response.json({
+      institutions: rows,
+      base_months: baseMonths,
+      count: rows.length,
+    }, { headers: NO_CACHE });
+
+  } catch (e) {
+    return errorResponse(String(e));
+  }
+}
+
+// ── /api/institution ─────────────────────────
+// 개별 농협 상세 재무 관측치
+async function handleInstitution(
+  request: Request,
+  env: Env
+): Promise<Response> {
+  const url = new URL(request.url);
+  const financeCd = url.searchParams.get("finance_cd") || "";
+
+  if (!financeCd) {
+    return errorResponse("finance_cd is required", 400);
+  }
+
+  try {
+    const institution = await env.DB!.prepare(`
+      SELECT finance_cd, finance_nm, region_name, city_name
+      FROM institutions
+      WHERE finance_cd = ?
+    `).bind(financeCd).first();
+
+    if (!institution) {
+      return errorResponse("Institution not found", 404);
+    }
+
+    const observations = await env.DB!.prepare(`
+      SELECT
+        list_no,
+        account_cd,
+        term,
+        base_month,
+        value,
+        raw_value,
+        unit
+      FROM financial_observations
+      WHERE finance_cd = ?
+      ORDER BY base_month ASC, list_no, account_cd
+    `).bind(financeCd).all();
+
+    return Response.json({
+      institution,
+      observations: observations.results,
+      count: observations.results.length,
+    }, { headers: NO_CACHE });
+
+  } catch (e) {
+    return errorResponse(String(e));
+  }
 }
 
 // ── /api/db ──────────────────────────────────
-async function handleDb(request: Request, env: Env): Promise<Response> {
+async function handleDb(
+  request: Request,
+  env: Env
+): Promise<Response> {
   const url = new URL(request.url);
   const kind = url.searchParams.get("kind") || "institutions";
   const region = url.searchParams.get("region") || "";
@@ -35,36 +204,38 @@ async function handleDb(request: Request, env: Env): Promise<Response> {
 
   try {
     if (kind === "institutions") {
-      const result = await env.DB!.prepare(
-        `SELECT finance_cd, finance_nm, region_name, city_name, updated_at
-         FROM institutions
-         WHERE (? = '' OR region_name = ?)
-           AND (? = '' OR finance_nm LIKE '%' || ? || '%' OR city_name LIKE '%' || ? || '%')
-         ORDER BY finance_nm
-         LIMIT ?`
-      )
-        .bind(region, region, q, q, q, limit)
-        .all();
+      const filter = `
+        WHERE (? = '' OR region_name = ?)
+          AND (
+            ? = ''
+            OR finance_nm LIKE '%' || ? || '%'
+            OR city_name LIKE '%' || ? || '%'
+          )
+      `;
 
-      const countResult = await env.DB!
-        .prepare(
-          `SELECT COUNT(*) AS total
-           FROM institutions
-           WHERE (? = '' OR region_name = ?)
-             AND (? = '' OR finance_nm LIKE '%' || ? || '%' OR city_name LIKE '%' || ? || '%')`
-        )
-        .bind(region, region, q, q, q)
-        .first<{ total: number }>();
+      const [result, countResult] = await Promise.all([
+        env.DB!.prepare(`
+          SELECT finance_cd, finance_nm, region_name, city_name, updated_at
+          FROM institutions
+          ${filter}
+          ORDER BY finance_nm
+          LIMIT ?
+        `).bind(region, region, q, q, q, limit).all(),
 
-      return Response.json(
-        {
-          data: result.results,
-          count: result.results.length,
-          total: countResult?.total ?? 0,
-          limit,
-        },
-        { headers: { "Cache-Control": "no-store" } }
-      );
+        env.DB!.prepare(`
+          SELECT COUNT(*) AS total
+          FROM institutions
+          ${filter}
+        `).bind(region, region, q, q, q)
+          .first<{ total: number }>(),
+      ]);
+
+      return Response.json({
+        data: result.results,
+        count: result.results.length,
+        total: countResult?.total ?? 0,
+        limit,
+      }, { headers: NO_CACHE });
     }
 
     if (kind === "observations") {
@@ -72,63 +243,52 @@ async function handleDb(request: Request, env: Env): Promise<Response> {
       const listNo = url.searchParams.get("listNo") || "";
       const accountCd = url.searchParams.get("accountCd") || "";
 
-      const result = await env.DB!.prepare(
-        `SELECT o.*, i.finance_nm, i.region_name
-         FROM financial_observations o
-         JOIN institutions i USING(finance_cd)
-         WHERE (? = '' OR o.finance_cd = ?)
-           AND (? = '' OR o.list_no = ?)
-           AND (? = '' OR o.account_cd = ?)
-         ORDER BY o.base_month DESC
-         LIMIT ?`
-      )
-        .bind(
-          financeCd,
-          financeCd,
-          listNo,
-          listNo,
-          accountCd,
-          accountCd,
+      const filter = `
+        WHERE (? = '' OR finance_cd = ?)
+          AND (? = '' OR list_no = ?)
+          AND (? = '' OR account_cd = ?)
+      `;
+
+      const [result, countResult] = await Promise.all([
+        env.DB!.prepare(`
+          SELECT *
+          FROM financial_observations
+          ${filter}
+          ORDER BY base_month DESC
+          LIMIT ?
+        `).bind(
+          financeCd, financeCd,
+          listNo, listNo,
+          accountCd, accountCd,
           limit
-        )
-        .all();
+        ).all(),
 
-      const countResult = await env.DB!
-        .prepare(
-          `SELECT COUNT(*) AS total
-           FROM financial_observations o
-           JOIN institutions i USING(finance_cd)
-           WHERE (? = '' OR o.finance_cd = ?)
-             AND (? = '' OR o.list_no = ?)
-             AND (? = '' OR o.account_cd = ?)`
-        )
-        .bind(
-          financeCd,
-          financeCd,
-          listNo,
-          listNo,
-          accountCd,
-          accountCd
-        )
-        .first<{ total: number }>();
+        env.DB!.prepare(`
+          SELECT COUNT(*) AS total
+          FROM financial_observations
+          ${filter}
+        `).bind(
+          financeCd, financeCd,
+          listNo, listNo,
+          accountCd, accountCd
+        ).first<{ total: number }>(),
+      ]);
 
-      return Response.json(
-        {
-          data: result.results,
-          count: result.results.length,
-          total: countResult?.total ?? 0,
-          limit,
-        },
-        { headers: { "Cache-Control": "no-store" } }
-      );
+      return Response.json({
+        data: result.results,
+        count: result.results.length,
+        total: countResult?.total ?? 0,
+        limit,
+      }, { headers: NO_CACHE });
     }
 
-    return Response.json(
-      { error: "kind must be institutions or observations" },
-      { status: 400 }
+    return errorResponse(
+      "kind must be institutions or observations",
+      400
     );
+
   } catch (e) {
-    return Response.json({ error: String(e) }, { status: 500 });
+    return errorResponse(String(e));
   }
 }
 
@@ -153,26 +313,30 @@ const ALLOWED_PARAMS = new Set([
   "pageCount",
 ]);
 
-async function handleFisis(request: Request, env: Env): Promise<Response> {
+async function handleFisis(
+  request: Request,
+  env: Env
+): Promise<Response> {
   const incoming = new URL(request.url);
   const endpoint = incoming.searchParams.get("endpoint") || "";
 
   if (!ALLOWED_ENDPOINTS.has(endpoint)) {
-    return Response.json(
-      { error: "지원하지 않는 FISIS API endpoint입니다." },
-      { status: 400 }
+    return errorResponse(
+      "지원하지 않는 FISIS API endpoint입니다.",
+      400
     );
   }
 
   if (!env.FISIS_AUTH) {
-    return Response.json(
-      { error: "Cloudflare Secret FISIS_AUTH가 설정되지 않았습니다." },
-      { status: 503 }
+    return errorResponse(
+      "Cloudflare Secret FISIS_AUTH가 설정되지 않았습니다.",
+      503
     );
   }
 
   const base = (
-    env.FISIS_BASE_URL || "https://fisis.fss.or.kr/openapi"
+    env.FISIS_BASE_URL ||
+    "https://fisis.fss.or.kr/openapi"
   ).replace(/\/$/, "");
 
   const upstream = new URL(`${base}/${endpoint}.xml`);
@@ -189,56 +353,34 @@ async function handleFisis(request: Request, env: Env): Promise<Response> {
       headers: { Accept: "application/xml,text/xml" },
     });
 
-    const body = await response.text();
-
-    return new Response(body, {
+    return new Response(await response.text(), {
       status: response.status,
       headers: {
         "Content-Type": "application/xml; charset=utf-8",
-        "Cache-Control": "no-store",
+        ...NO_CACHE,
         "X-Content-Type-Options": "nosniff",
       },
     });
+
   } catch {
-    return Response.json(
-      { error: "FISIS 서버에 연결하지 못했습니다." },
-      { status: 502 }
+    return errorResponse(
+      "FISIS 서버에 연결하지 못했습니다.",
+      502
     );
   }
 }
 
 // ── /api/import ──────────────────────────────
-interface Institution {
-  finance_cd: string;
-  finance_nm: string;
-  sector_cd?: string;
-  sector_nm?: string;
-  address?: string;
-  region_name?: string;
-  city_name?: string;
-}
-
-interface Observation {
-  finance_cd: string;
-  list_no: string;
-  account_cd: string;
-  term: "Y" | "Q" | "H";
-  base_month: string;
-  value?: number | null;
-  raw_value?: string;
-  unit?: string;
-  source_payload?: string;
-}
-
 async function handleImport(
   request: Request,
   env: Env
 ): Promise<Response> {
   if (
     !env.IMPORT_TOKEN ||
-    request.headers.get("Authorization") !== `Bearer ${env.IMPORT_TOKEN}`
+    request.headers.get("Authorization") !==
+      `Bearer ${env.IMPORT_TOKEN}`
   ) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
+    return errorResponse("Unauthorized", 401);
   }
 
   let payload: {
@@ -249,7 +391,7 @@ async function handleImport(
   try {
     payload = await request.json();
   } catch {
-    return Response.json({ error: "Invalid JSON" }, { status: 400 });
+    return errorResponse("Invalid JSON", 400);
   }
 
   const statements: D1PreparedStatement[] = [];
@@ -258,19 +400,26 @@ async function handleImport(
     if (!x.finance_cd || !x.finance_nm) continue;
 
     statements.push(
-      env.DB!.prepare(
-        `INSERT INTO institutions
-         (finance_cd,finance_nm,sector_cd,sector_nm,address,region_name,city_name)
-         VALUES(?,?,?,?,?,?,?)
-         ON CONFLICT(finance_cd) DO UPDATE SET
-           finance_nm=excluded.finance_nm,
-           sector_cd=excluded.sector_cd,
-           sector_nm=excluded.sector_nm,
-           address=excluded.address,
-           region_name=excluded.region_name,
-           city_name=excluded.city_name,
-           updated_at=CURRENT_TIMESTAMP`
-      ).bind(
+      env.DB!.prepare(`
+        INSERT INTO institutions (
+          finance_cd,
+          finance_nm,
+          sector_cd,
+          sector_nm,
+          address,
+          region_name,
+          city_name
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(finance_cd) DO UPDATE SET
+          finance_nm = excluded.finance_nm,
+          sector_cd = excluded.sector_cd,
+          sector_nm = excluded.sector_nm,
+          address = excluded.address,
+          region_name = excluded.region_name,
+          city_name = excluded.city_name,
+          updated_at = CURRENT_TIMESTAMP
+      `).bind(
         x.finance_cd,
         x.finance_nm,
         x.sector_cd || null,
@@ -294,17 +443,32 @@ async function handleImport(
     }
 
     statements.push(
-      env.DB!.prepare(
-        `INSERT INTO financial_observations
-         (finance_cd,list_no,account_cd,term,base_month,value,raw_value,unit,source_payload)
-         VALUES(?,?,?,?,?,?,?,?,?)
-         ON CONFLICT(finance_cd,list_no,account_cd,term,base_month) DO UPDATE SET
-           value=excluded.value,
-           raw_value=excluded.raw_value,
-           unit=excluded.unit,
-           source_payload=excluded.source_payload,
-           fetched_at=CURRENT_TIMESTAMP`
-      ).bind(
+      env.DB!.prepare(`
+        INSERT INTO financial_observations (
+          finance_cd,
+          list_no,
+          account_cd,
+          term,
+          base_month,
+          value,
+          raw_value,
+          unit,
+          source_payload
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (
+          finance_cd,
+          list_no,
+          account_cd,
+          term,
+          base_month
+        ) DO UPDATE SET
+          value = excluded.value,
+          raw_value = excluded.raw_value,
+          unit = excluded.unit,
+          source_payload = excluded.source_payload,
+          fetched_at = CURRENT_TIMESTAMP
+      `).bind(
         x.finance_cd,
         x.list_no,
         x.account_cd,
@@ -318,16 +482,21 @@ async function handleImport(
     );
   }
 
-  // 100개 단위 배치 실행
-  for (let i = 0; i < statements.length; i += 100) {
-    await env.DB!.batch(statements.slice(i, i + 100));
-  }
+  try {
+    for (let i = 0; i < statements.length; i += 100) {
+      await env.DB!.batch(statements.slice(i, i + 100));
+    }
 
-  return Response.json({
-    ok: true,
-    institutions: (payload.institutions || []).length,
-    observations: (payload.observations || []).length,
-  });
+    return Response.json({
+      ok: true,
+      institutions: (payload.institutions || []).length,
+      observations: (payload.observations || []).length,
+      statements: statements.length,
+    }, { headers: NO_CACHE });
+
+  } catch (e) {
+    return errorResponse(String(e));
+  }
 }
 
 // ── 라우터 ───────────────────────────────────
@@ -336,8 +505,27 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization",
+        },
+      });
+    }
+
     if (path === "/api/health" && request.method === "GET") {
       return handleHealth(env);
+    }
+
+    if (path === "/api/dashboard" && request.method === "GET") {
+      return handleDashboard(env);
+    }
+
+    if (path === "/api/institution" && request.method === "GET") {
+      return handleInstitution(request, env);
     }
 
     if (path === "/api/db" && request.method === "GET") {
