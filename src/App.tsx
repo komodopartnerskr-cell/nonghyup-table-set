@@ -164,7 +164,7 @@ export default function App() {
   const [compareTab, setCompareTab] = useState<CompareTab>("compare");
   const [mergerLeft, setMergerLeft] = useState("");
   const [mergerRight, setMergerRight] = useState("");
-  const [manualMergerPairs, setManualMergerPairs] = useState<[string, string][]>([]);
+  const [manualMergerPairs, setManualMergerPairs] = useState<[string, string][]>(() => { try { const saved = localStorage.getItem("coop_insight_manual_merger_pairs"); return saved ? JSON.parse(saved) as [string, string][] : []; } catch { return []; } });
 
   const [detailCd, setDetailCd] = useState<string | null>(null);
   const [detail, setDetail] = useState<InstitutionDetailResponse | null>(null);
@@ -211,6 +211,7 @@ export default function App() {
   }
 
   useEffect(() => { loadDashboard(false); }, []);
+  useEffect(() => { try { localStorage.setItem("coop_insight_manual_merger_pairs", JSON.stringify(manualMergerPairs)); } catch {} }, [manualMergerPairs]);
 
   const filtered = useMemo(() => {
     if (!data) return [];
