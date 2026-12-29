@@ -116,7 +116,7 @@ button, input, select { font-family: inherit; }
 .nav-tab:hover { color: var(--color-ink); }
 
 .nav-tab.active {
-  color: var(--color-terracotta-deep);
+  color: var(--color-ink);
   font-weight: 700;
 }
 
@@ -127,7 +127,7 @@ button, input, select { font-family: inherit; }
   right: 8px;
   bottom: 0;
   height: 2px;
-  background: var(--color-terracotta-deep);
+  background: var(--color-ink);
 }
 
 .top-actions { display: flex; align-items: center; gap: 8px; }
@@ -171,7 +171,7 @@ button, input, select { font-family: inherit; }
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-terracotta-deep);
+  color: var(--color-ink-soft);
 }
 
 .hero-title-row h1 {
@@ -479,7 +479,7 @@ button, input, select { font-family: inherit; }
 }
 
 .quick-chip:hover { border-color: var(--color-sage-deep); color: var(--color-ink); }
-.quick-chip.active { background: var(--color-sage-deep); border-color: var(--color-sage-deep); color: var(--color-bg); }
+.quick-chip.active { background: var(--color-ink); border-color: var(--color-ink); color: #ffffff; }
 
 .table-card { padding: 0; overflow: hidden; }
 .table-scroll { overflow-x: auto; }
