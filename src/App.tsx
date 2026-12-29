@@ -116,8 +116,12 @@ const VALID_REGIONS = [
   "제주",
 ];
 
-function normalizeRegion(raw?: string | null): string | null {
-  if (!raw || raw.includes("[폐]") || raw.includes("지점")) return null;
+function normalizeRegion(raw?: string | null, cityRaw?: string | null): string | null {
+  if ((raw ?? "").includes("[폐]") || (raw ?? "").includes("지점")) return null;
+  const city = (cityRaw ?? "").replace(/\s/g, "");
+  // 세종은 일부 데이터에서 충남 권역으로 묶이거나 시·군명에만 기록되는 경우가 있어 별도 보정
+  if (/세종|조치원/.test(city) || /세종/.test(raw ?? "")) return "세종";
+  if (!raw) return null;
   return VALID_REGIONS.find((r) => raw.includes(r)) ?? null;
 }
 
@@ -221,7 +225,7 @@ export default function App() {
   const filtered = useMemo(() => {
     if (!data) return [];
     let rows = data.institutions;
-    if (region !== "ALL") rows = rows.filter((r) => normalizeRegion(r.region_name) === region);
+    if (region !== "ALL") rows = rows.filter((r) => normalizeRegion(r.region_name, r.city_name) === region);
     if (quickFilter === "LOSS") rows = rows.filter((r) => (valueOf(r, "SQ005:A") ?? 0) < 0);
     else if (quickFilter === "HIGH_DEBT") rows = rows.filter((r) => (calcLiabilityRatio(r) ?? 0) >= 1500);
     else if (quickFilter === "MEGA") rows = rows.filter((r) => toEok(valueOf(r, "SQ003:A")) >= 10_000);
@@ -250,7 +254,7 @@ export default function App() {
     if (!data) return [];
     return region === "ALL"
       ? data.institutions
-      : data.institutions.filter((r) => normalizeRegion(r.region_name) === region);
+      : data.institutions.filter((r) => normalizeRegion(r.region_name, r.city_name) === region);
   }, [data, region]);
 
   const summary = useMemo(() => {
@@ -291,7 +295,7 @@ export default function App() {
       return {
         cd: r.finance_cd,
         name: r.finance_nm,
-        region: normalizeRegion(r.region_name) ?? "—",
+        region: normalizeRegion(r.region_name, r.city_name) ?? "—",
         assetsEok: toEok(assets),
         eqEok: Math.max(toEok(eq), 1),
         niEok: toEok(ni),
@@ -350,7 +354,7 @@ export default function App() {
     if (!data) return [];
     const map = new Map<string, { name: string; count: number; assets: number; liab: number; eq: number; netIncome: number }>();
     for (const row of data.institutions) {
-      const name = normalizeRegion(row.region_name);
+      const name = normalizeRegion(row.region_name, row.city_name);
       if (!name) continue;
       const item = map.get(name) ?? { name, count: 0, assets: 0, liab: 0, eq: 0, netIncome: 0 };
       item.count += 1;
@@ -389,7 +393,7 @@ export default function App() {
     return [...activeRows]
       .sort((a, b) => (valueOf(b, "SQ005:A") ?? 0) - (valueOf(a, "SQ005:A") ?? 0))
       .slice(0, 5)
-      .map((r) => ({ cd: r.finance_cd, name: r.finance_nm, region: normalizeRegion(r.region_name) ?? "—", ni: valueOf(r, "SQ005:A") ?? 0, assets: valueOf(r, "SQ003:A") ?? 0 }));
+      .map((r) => ({ cd: r.finance_cd, name: r.finance_nm, region: normalizeRegion(r.region_name, r.city_name) ?? "—", ni: valueOf(r, "SQ005:A") ?? 0, assets: valueOf(r, "SQ003:A") ?? 0 }));
   }, [activeRows]);
 
   const topNplRows = useMemo(() => [...activeRows].filter((r) => valueOf(r, "SQ007:C") != null).sort((a, b) => (valueOf(b, "SQ007:C") ?? 0) - (valueOf(a, "SQ007:C") ?? 0)).slice(0, 8), [activeRows]);
@@ -422,7 +426,7 @@ export default function App() {
   const mergerCandidates = useMemo(() => {
     if (!data) return [];
     const groups=new Map<string,DashboardRow[]>();
-    for(const row of data.institutions){const city=(row.city_name||"").trim(),reg=normalizeRegion(row.region_name);if(!city||!reg)continue;const key=reg+"|"+city;const group=groups.get(key)||[];group.push(row);groups.set(key,group);}
+    for(const row of data.institutions){const city=(row.city_name||"").trim(),reg=normalizeRegion(row.region_name, row.city_name);if(!city||!reg)continue;const key=reg+"|"+city;const group=groups.get(key)||[];group.push(row);groups.set(key,group);}
     const pairs:{a:DashboardRow;b:DashboardRow;score:number;city:string;region:string;assets:number;ni:number;manual?:boolean}[]=[];
     for(const [key,rows] of groups){if(rows.length<2)continue;const parts=key.split("|"),reg=parts[0],city=parts.slice(1).join("|");for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){const a=rows[i],b=rows[j],aa=valueOf(a,"SQ003:A")??0,ba=valueOf(b,"SQ003:A")??0;if(aa<=0||ba<=0)continue;pairs.push({a,b,score:Math.round(Math.min(aa,ba)/Math.max(aa,ba)*100),city,region:reg,assets:aa+ba,ni:(valueOf(a,"SQ005:A")??0)+(valueOf(b,"SQ005:A")??0)});}}
     const automatic = pairs.sort((a,b)=>b.score-a.score).slice(0,12);
@@ -456,7 +460,7 @@ export default function App() {
   function exportCsv() {
     const header = ["코드", "농협명", "권역", "자산총계(원)", "부채총계(원)", "자본총계(원)", "부채비율(%)", "당기순이익(원)", "ROA(%)", "예대율(%)", "고정이하여신비율(%)"];
     const lines = filtered.map((r) => [
-      r.finance_cd, r.finance_nm, normalizeRegion(r.region_name) ?? "",
+      r.finance_cd, r.finance_nm, normalizeRegion(r.region_name, r.city_name) ?? "",
       toWon(valueOf(r, "SQ003:A")) ?? "", toWon(valueOf(r, "SQ004:A4")) ?? "", toWon(valueOf(r, "SQ004:AA")) ?? "",
       calcLiabilityRatio(r)?.toFixed(1) ?? "", toWon(valueOf(r, "SQ005:A")) ?? "",
       valueOf(r, "SQ008:C")?.toFixed(2) ?? "", valueOf(r, "SQ009:C")?.toFixed(1) ?? "", valueOf(r, "SQ007:C")?.toFixed(2) ?? "",
@@ -502,7 +506,7 @@ export default function App() {
   const peerContext = useMemo(() => {
     if (!detail || !data) return null;
     const reg = normalizeRegion(detail.institution.region_name);
-    const peers = reg ? data.institutions.filter((r) => normalizeRegion(r.region_name) === reg) : data.institutions;
+    const peers = reg ? data.institutions.filter((r) => normalizeRegion(r.region_name, r.city_name) === reg) : data.institutions;
     const targetRow = data.institutions.find((r) => r.finance_cd === detail.institution.finance_cd);
     if (!targetRow || !peers.length) return null;
     const assetsArr = peers.map((r) => valueOf(r, "SQ003:A") ?? 0);
@@ -610,7 +614,7 @@ export default function App() {
                               className={`tile-cell ${region === code ? "active" : ""}`}
                               style={{
                                 gridRow: r, gridColumn: c,
-                                backgroundColor: !item ? "#F4F7FB" : ni < 0 ? "rgba(229, 83, 83, 0.18)" : `rgba(8, 127, 91, ${0.12 + ratio * 0.72})`,
+                                background: !item ? "#F4F7FB" : ni < 0 ? "rgba(229, 83, 83, 0.18)" : `linear-gradient(135deg, rgba(8, 127, 91, ${0.12 + ratio * 0.62}), rgba(22, 119, 184, ${0.10 + ratio * 0.48}))`,
                                 color: !item ? SW_INK_SOFT : ni < 0 ? SW_TERRA_DEEP : isDarkText ? SW_INK : "#FFFFFF",
                               }}
                               onClick={() => item && setRegion(region === code ? "ALL" : code)}
@@ -992,7 +996,7 @@ export default function App() {
                       {worstLossRows.map((r, i) => (
                         <button key={r.finance_cd} className="rank-item" onClick={() => openDetail(r.finance_cd)}>
                           <div className="rank-top"><span className="rank-num" style={{ background: SW_DUSK }}>{i + 1}</span><span className="rank-name">{r.finance_nm}</span><span className="rank-val" style={{ color: SW_TERRA_DEEP }}>{fmtKrw(valueOf(r, "SQ005:A"))}</span></div>
-                          <div className="rank-sub">{normalizeRegion(r.region_name) ?? "—"} · 자산 {fmtKrw(valueOf(r, "SQ003:A"))}</div>
+                          <div className="rank-sub">{normalizeRegion(r.region_name, r.city_name) ?? "—"} · 자산 {fmtKrw(valueOf(r, "SQ003:A"))}</div>
                         </button>
                       ))}
                       {worstLossRows.length === 0 && <div className="empty">적자 조합이 없습니다.</div>}
@@ -1004,7 +1008,7 @@ export default function App() {
                       {[...activeRows].filter((r) => valueOf(r, "SQ009:C") != null).sort((a,b) => (valueOf(b,"SQ009:C") ?? 0) - (valueOf(a,"SQ009:C") ?? 0)).slice(0,8).map((r, i) => (
                         <button key={r.finance_cd} className="rank-item" onClick={() => openDetail(r.finance_cd)}>
                           <div className="rank-top"><span className="rank-num" style={{ background: SW_DUSK }}>{i + 1}</span><span className="rank-name">{r.finance_nm}</span><span className="rank-val" style={{ color: SW_TERRA_DEEP }}>{fmtPercent(valueOf(r, "SQ009:C"))}</span></div>
-                          <div className="rank-sub">{normalizeRegion(r.region_name) ?? "—"} · 자본 {fmtKrw(valueOf(r, "SQ004:AA"))}</div>
+                          <div className="rank-sub">{normalizeRegion(r.region_name, r.city_name) ?? "—"} · 자본 {fmtKrw(valueOf(r, "SQ004:AA"))}</div>
                         </button>
                       ))}
                     </div>
@@ -1015,7 +1019,7 @@ export default function App() {
                       {topNplRows.map((r, i) => (
                         <button key={r.finance_cd} className="rank-item" onClick={() => openDetail(r.finance_cd)}>
                           <div className="rank-top"><span className="rank-num" style={{ background: SW_DUSK }}>{i + 1}</span><span className="rank-name">{r.finance_nm}</span><span className="rank-val" style={{ color: SW_TERRA_DEEP }}>{fmtPercent(valueOf(r, "SQ007:C"), 2)}</span></div>
-                          <div className="rank-sub">{normalizeRegion(r.region_name) ?? "—"} · 예대율 {fmtPercent(valueOf(r, "SQ009:C"))}</div>
+                          <div className="rank-sub">{normalizeRegion(r.region_name, r.city_name) ?? "—"} · 예대율 {fmtPercent(valueOf(r, "SQ009:C"))}</div>
                         </button>
                       ))}
                       {topNplRows.length === 0 && <div className="empty">NPL 데이터가 없습니다.</div>}
@@ -1058,11 +1062,11 @@ export default function App() {
                   <div className="panel-head"><div><h2>합병 후보 직접 추가</h2><p>비교할 두 지역농협을 선택한 뒤 후보로 등록하세요.</p></div></div>
                   <div className="merger-add-controls">
                     <label>첫 번째 조합<select value={mergerLeft || data?.institutions[0]?.finance_cd || ""} onChange={(e)=>setMergerLeft(e.target.value)}>
-                      {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
+                      {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name, r.city_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
                     </select></label>
                     <span className="merger-add-plus">+</span>
                     <label>두 번째 조합<select value={mergerRight || data?.institutions.find((r)=>r.finance_cd!== (mergerLeft || data?.institutions[0]?.finance_cd))?.finance_cd || ""} onChange={(e)=>setMergerRight(e.target.value)}>
-                      {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
+                      {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name, r.city_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
                     </select></label>
                     <button className="btn btn-primary merger-add-button" disabled={!data || !data.institutions.length || (mergerLeft || data.institutions[0]?.finance_cd)===(mergerRight || data.institutions.find((r)=>r.finance_cd!==data.institutions[0]?.finance_cd)?.finance_cd)} onClick={()=>{
                       const a=mergerLeft || data.institutions[0]?.finance_cd;
@@ -1125,7 +1129,7 @@ export default function App() {
                           <tr key={row.finance_cd} onClick={() => openDetail(row.finance_cd)}>
                             <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={compare.has(row.finance_cd)} onChange={() => toggleCompare(row.finance_cd)} aria-label="비교 선택" /></td>
                             <td><div className="inst-name">{row.finance_nm}</div><div className="inst-code">{row.finance_cd}</div></td>
-                            <td>{normalizeRegion(row.region_name) ?? "—"}</td>
+                            <td>{normalizeRegion(row.region_name, row.city_name) ?? "—"}</td>
                             <td className="num">{fmtKrw(valueOf(row, "SQ003:A"))}</td>
                             <td className="num">{fmtKrw(valueOf(row, "SQ004:A4"))}</td>
                             <td className="num">{fmtKrw(valueOf(row, "SQ004:AA"))}</td>
