@@ -7,7 +7,10 @@ from pathlib import Path
 
 BASE = os.getenv("FISIS_BASE_URL", "https://fisis.fss.or.kr/openapi").rstrip("/")
 KEY = os.getenv("FISIS_AUTH", "")
-HEADERS = {"User-Agent": "COOP-INSIGHT/0.1", "Accept": "application/xml,text/xml"}
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "Accept": "application/xml,text/xml,application/json,*/*",
+}
 
 def local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
