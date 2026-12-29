@@ -28,7 +28,40 @@ interface Observation {
 }
 
 const NO_CACHE = { "Cache-Control": "no-store" };
-const DASHBOARD_CACHE = { "Cache-Control": "public, max-age=3600" }; // 1시간 캐시
+const CACHE_TTL = 86400; // 24시간 (필요시 3600 = 1시간 등으로 변경)
+
+// ── Cloudflare Cache API 헬퍼 ────────────────
+async function cachedJson(
+  request: Request,
+  ctx: ExecutionContext,
+  ttlSeconds: number,
+  loader: () => Promise<Response>
+): Promise<Response> {
+  const cache = caches.default;
+  const cacheKey = new Request(request.url, { method: "GET" });
+
+  // 1. 캐시에 있으면 D1 조회 없이 즉시 반환 (D1 읽기 0회)
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached;
+
+  // 2. 캐시에 없을 때만 D1 조회
+  const res = await loader();
+
+  // 3. 정상(200) 응답만 캐시에 저장 (에러 응답은 캐시 안 함)
+  if (res.status === 200) {
+    const response = new Response(res.body, {
+      status: res.status,
+      headers: {
+        ...Object.fromEntries(res.headers.entries()),
+        "Cache-Control": `public, max-age=${ttlSeconds}, s-maxage=${ttlSeconds}`,
+      },
+    });
+    ctx.waitUntil(cache.put(cacheKey, response.clone()));
+    return response;
+  }
+
+  return res;
+}
 
 // ── 단위 보정 헬퍼 ───────────────────────────
 const WON_LIST_NOS = new Set(["SQ003", "SQ004", "SQ005"]);
@@ -60,18 +93,37 @@ function handleHealth(env: Env): Response {
 }
 
 // ── /api/dashboard ───────────────────────────
-// 전국 기관 + 기관별 최신 재무지표
-async function handleDashboard(env: Env): Promise<Response> {
-  try {
-    const [institutions, latestMetrics, months] = await Promise.all([
-      env.DB!.prepare(`
-        SELECT finance_cd, finance_nm, region_name, city_name
-        FROM institutions
-        ORDER BY finance_nm
-      `).all(),
+async function handleDashboard(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext
+): Promise<Response> {
+  return cachedJson(request, ctx, CACHE_TTL, async () => {
+    try {
+      const [institutions, latestMetrics, months] = await Promise.all([
+        env.DB!.prepare(`
+          SELECT finance_cd, finance_nm, region_name, city_name
+          FROM institutions
+          ORDER BY finance_nm
+        `).all(),
 
-      env.DB!.prepare(`
-        WITH ranked AS (
+        env.DB!.prepare(`
+          WITH ranked AS (
+            SELECT
+              finance_cd,
+              list_no,
+              account_cd,
+              term,
+              base_month,
+              value,
+              raw_value,
+              unit,
+              ROW_NUMBER() OVER (
+                PARTITION BY finance_cd, list_no, account_cd
+                ORDER BY base_month DESC
+              ) AS rn
+            FROM financial_observations
+          )
           SELECT
             finance_cd,
             list_no,
@@ -80,80 +132,65 @@ async function handleDashboard(env: Env): Promise<Response> {
             base_month,
             value,
             raw_value,
-            unit,
-            ROW_NUMBER() OVER (
-              PARTITION BY finance_cd, list_no, account_cd
-              ORDER BY base_month DESC
-            ) AS rn
+            unit
+          FROM ranked
+          WHERE rn = 1
+        `).all(),
+
+        env.DB!.prepare(`
+          SELECT DISTINCT base_month
           FROM financial_observations
-        )
-        SELECT
-          finance_cd,
-          list_no,
-          account_cd,
-          term,
-          base_month,
-          value,
-          raw_value,
-          unit
-        FROM ranked
-        WHERE rn = 1
-      `).all(),
+          ORDER BY base_month
+        `).all(),
+      ]);
 
-      env.DB!.prepare(`
-        SELECT DISTINCT base_month
-        FROM financial_observations
-        ORDER BY base_month
-      `).all(),
-    ]);
+      const metricMap = new Map<string, Record<string, unknown>>();
 
-    const metricMap = new Map<string, Record<string, unknown>>();
+      for (const item of latestMetrics.results as any[]) {
+        if (!metricMap.has(item.finance_cd)) {
+          metricMap.set(item.finance_cd, {});
+        }
 
-    for (const item of latestMetrics.results as any[]) {
-      if (!metricMap.has(item.finance_cd)) {
-        metricMap.set(item.finance_cd, {});
+        const metrics = metricMap.get(item.finance_cd)!;
+        const key = `${item.list_no}:${item.account_cd}`;
+
+        metrics[key] = {
+          value: item.value == null ? null : Number(item.value),
+          base_month: item.base_month,
+          term: item.term,
+          raw_value: item.raw_value,
+          unit: normalizeUnit(item.list_no, item.unit),
+        };
       }
 
-      const metrics = metricMap.get(item.finance_cd)!;
-      const key = `${item.list_no}:${item.account_cd}`;
+      const rows = (institutions.results as any[]).map((item) => ({
+        finance_cd: item.finance_cd,
+        finance_nm: item.finance_nm,
+        region_name: item.region_name || "",
+        city_name: item.city_name || "",
+        metrics: metricMap.get(item.finance_cd) || {},
+      }));
 
-      metrics[key] = {
-        value: item.value == null ? null : Number(item.value),
-        base_month: item.base_month,
-        term: item.term,
-        raw_value: item.raw_value,
-        unit: normalizeUnit(item.list_no, item.unit),
-      };
+      const baseMonths = (months.results as any[])
+        .map((item) => item.base_month)
+        .filter(Boolean);
+
+      return Response.json({
+        institutions: rows,
+        base_months: baseMonths,
+        count: rows.length,
+      });
+    } catch (e) {
+      return errorResponse(String(e));
     }
-
-    const rows = (institutions.results as any[]).map((item) => ({
-      finance_cd: item.finance_cd,
-      finance_nm: item.finance_nm,
-      region_name: item.region_name || "",
-      city_name: item.city_name || "",
-      metrics: metricMap.get(item.finance_cd) || {},
-    }));
-
-    const baseMonths = (months.results as any[])
-      .map((item) => item.base_month)
-      .filter(Boolean);
-
-    return Response.json({
-      institutions: rows,
-      base_months: baseMonths,
-      count: rows.length,
-    }, { headers: DASHBOARD_CACHE });
-
-  } catch (e) {
-    return errorResponse(String(e));
-  }
+  });
 }
 
 // ── /api/institution ─────────────────────────
-// 개별 농협 상세 재무 관측치
 async function handleInstitution(
   request: Request,
-  env: Env
+  env: Env,
+  ctx: ExecutionContext
 ): Promise<Response> {
   const url = new URL(request.url);
   const financeCd = url.searchParams.get("finance_cd") || "";
@@ -162,45 +199,46 @@ async function handleInstitution(
     return errorResponse("finance_cd is required", 400);
   }
 
-  try {
-    const institution = await env.DB!.prepare(`
-      SELECT finance_cd, finance_nm, region_name, city_name
-      FROM institutions
-      WHERE finance_cd = ?
-    `).bind(financeCd).first();
+  return cachedJson(request, ctx, CACHE_TTL, async () => {
+    try {
+      const institution = await env.DB!.prepare(`
+        SELECT finance_cd, finance_nm, region_name, city_name
+        FROM institutions
+        WHERE finance_cd = ?
+      `).bind(financeCd).first();
 
-    if (!institution) {
-      return errorResponse("Institution not found", 404);
+      if (!institution) {
+        return errorResponse("Institution not found", 404);
+      }
+
+      const observations = await env.DB!.prepare(`
+        SELECT
+          list_no,
+          account_cd,
+          term,
+          base_month,
+          value,
+          raw_value,
+          unit
+        FROM financial_observations
+        WHERE finance_cd = ?
+        ORDER BY base_month ASC, list_no, account_cd
+      `).bind(financeCd).all();
+
+      const normalized = (observations.results as any[]).map((item) => ({
+        ...item,
+        unit: normalizeUnit(item.list_no, item.unit),
+      }));
+
+      return Response.json({
+        institution,
+        observations: normalized,
+        count: normalized.length,
+      });
+    } catch (e) {
+      return errorResponse(String(e));
     }
-
-    const observations = await env.DB!.prepare(`
-      SELECT
-        list_no,
-        account_cd,
-        term,
-        base_month,
-        value,
-        raw_value,
-        unit
-      FROM financial_observations
-      WHERE finance_cd = ?
-      ORDER BY base_month ASC, list_no, account_cd
-    `).bind(financeCd).all();
-
-    const normalized = (observations.results as any[]).map((item) => ({
-      ...item,
-      unit: normalizeUnit(item.list_no, item.unit),
-    }));
-
-    return Response.json({
-      institution,
-      observations: normalized,
-      count: normalized.length,
-    }, { headers: NO_CACHE });
-
-  } catch (e) {
-    return errorResponse(String(e));
-  }
+  });
 }
 
 // ── /api/db ──────────────────────────────────
@@ -521,7 +559,11 @@ async function handleImport(
 
 // ── 라우터 ───────────────────────────────────
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: Env,
+    ctx: ExecutionContext
+  ): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
 
@@ -541,11 +583,11 @@ export default {
     }
 
     if (path === "/api/dashboard" && request.method === "GET") {
-      return handleDashboard(env);
+      return handleDashboard(request, env, ctx);
     }
 
     if (path === "/api/institution" && request.method === "GET") {
-      return handleInstitution(request, env);
+      return handleInstitution(request, env, ctx);
     }
 
     if (path === "/api/db" && request.method === "GET") {
