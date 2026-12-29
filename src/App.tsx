@@ -286,6 +286,7 @@ export default function App() {
         assetsEok: toEok(assets),
         eqEok: Math.max(toEok(eq), 1),
         niEok: toEok(ni),
+        netIncome: valueOf(r, "SQ005:A"),
         roa,
         roe: valueOf(r, "SQ008:D"),
         npl,
@@ -392,13 +393,16 @@ export default function App() {
 
   const riskRows = useMemo(() => analyticsPoints.map((p) => {
     const flags: string[] = []; let score = 0;
-    if (p.niEok < 0) { flags.push("당기순손실"); score += 30; }
+    if (p.netIncome != null && p.netIncome < 0) { flags.push("당기순손실"); score += 30; }
     if (p.roa != null && p.roa < 0) { flags.push("ROA 음수"); score += 20; }
     if (p.npl != null && p.npl >= 3) { flags.push("NPL 3% 이상"); score += 20; }
     if (p.debtRatio != null && p.debtRatio >= 1500) { flags.push("부채비율 1,500% 이상"); score += 15; }
     if (p.ldr != null && p.ldr >= 100) { flags.push("예대율 100% 이상"); score += 15; }
     return { ...p, score, flags, level: score >= 60 ? "집중" : score >= 30 ? "주의" : "관찰" };
   }).filter((p)=>p.score>0).sort((a,b)=>b.score-a.score || (a.roa ?? 0)-(b.roa ?? 0)), [analyticsPoints]);
+
+  const riskUnratedCount = analyticsPoints.filter((p) => p.netIncome == null || p.roa == null || p.npl == null || p.debtRatio == null || p.ldr == null).length;
+  const riskNoSignalCount = analyticsPoints.filter((p) => p.netIncome != null && p.roa != null && p.npl != null && p.debtRatio != null && p.ldr != null && !riskRows.some((r) => r.cd === p.cd)).length;
 
   const regionalAnalysis = useMemo(() => {
     if (!data) return [];
@@ -961,7 +965,7 @@ export default function App() {
                   <div className="risk-score-card high"><span>집중 관리</span><strong>{fmtNumber(riskRows.filter((r)=>r.score>=60).length)}개</strong><small>경보 점수 60점 이상</small></div>
                   <div className="risk-score-card medium"><span>주의 관찰</span><strong>{fmtNumber(riskRows.filter((r)=>r.score>=30&&r.score<60).length)}개</strong><small>경보 점수 30~59점</small></div>
                   <div className="risk-score-card low"><span>단일 신호</span><strong>{fmtNumber(riskRows.filter((r)=>r.score>0&&r.score<30).length)}개</strong><small>1개 지표에서 기준 초과</small></div>
-                  <div className="risk-score-card neutral"><span>신호 없음</span><strong>{fmtNumber(Math.max(0,activeRows.length-riskRows.length))}개</strong><small>현재 화면 기준 미감지</small></div>
+                  <div className="risk-score-card neutral"><span>기준 내 · 지표 확인 완료</span><strong>{fmtNumber(riskNoSignalCount)}개</strong><small>핵심 5개 지표가 모두 확인된 조합</small></div>
                 </section>
                 <section className="panel"><div className="panel-head"><div><h2>우선 확인 대상</h2><p>여러 위험 신호가 동시에 나타난 순서 · 조합 클릭 시 상세 분석</p></div><span className="method-tag">최대 20개 표시</span></div>
                   <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>조합</th><th>지역</th><th>점수</th><th>감지 신호</th><th>ROA</th><th>NPL</th><th>부채비율</th></tr></thead><tbody>
@@ -969,6 +973,7 @@ export default function App() {
                     {riskRows.length===0&&<tr><td colSpan={7} className="empty">현재 기준으로 감지된 신호가 없습니다.</td></tr>}
                   </tbody></table></div>
                 </section>
+                <div className="risk-disclaimer">추가 확인이 필요한 조합: 핵심 5개 지표 중 하나 이상이 공시되지 않은 조합 {fmtNumber(riskUnratedCount)}개. 미공시 항목은 위험 신호가 없는 것으로 간주하지 않습니다.</div>
                 <section className="kpi-grid-4">
                   <div className="panel"><div className="spark-label">당기순손실 (적자) 조합</div><div className="spark-value neg">{fmtNumber(summary.lossCount)}개</div><div className="spark-sub">전체의 {fmtPercent((summary.lossCount / Math.max(summary.count, 1)) * 100)}</div></div>
                   <div className="panel"><div className="spark-label">부채비율 1,500%+</div><div className="spark-value" style={{ color: SW_TERRA_DEEP }}>{fmtNumber(summary.highDebtCount)}개</div><div className="spark-sub">고레버리지 주의 조합</div></div>
