@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar,
   ScatterChart, Scatter, ZAxis, ReferenceLine,
@@ -171,10 +171,10 @@ export default function App() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  const [scatterQuery, setScatterQuery] = useState("");
   const [scatterMode, setScatterMode] = useState<"ALL" | "RISK" | "PROFIT" | "MEGA">("ALL");
   const [scatterLimit, setScatterLimit] = useState<60 | 150 | 350>(150);
   const [scatterAppliedQuery, setScatterAppliedQuery] = useState("");
+  const scatterSearchTimer = useRef<number | null>(null);
   const [analyticsRegion, setAnalyticsRegion] = useState("ALL");
   const [analyticsCity, setAnalyticsCity] = useState("ALL");
   const [analyticsInstitutionCd, setAnalyticsInstitutionCd] = useState("");
@@ -216,10 +216,7 @@ export default function App() {
 
   useEffect(() => { loadDashboard(false); }, []);
   useEffect(() => { try { localStorage.setItem("coop_insight_manual_merger_pairs", JSON.stringify(manualMergerPairs)); } catch {} }, [manualMergerPairs]);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setScatterAppliedQuery(scatterQuery.trim()), 220);
-    return () => window.clearTimeout(timer);
-  }, [scatterQuery]);
+
 
   const filtered = useMemo(() => {
     if (!data) return [];
@@ -332,8 +329,10 @@ export default function App() {
     if (scatterMode === "RISK") rows = rows.filter((p) => (p.roa ?? 0) < 0 || (p.npl ?? 0) >= 3 || (p.ldr ?? 0) >= 100 || (p.netIncome ?? 0) < 0);
     else if (scatterMode === "PROFIT") rows = rows.filter((p) => (p.roa ?? 0) >= 0.5);
     else if (scatterMode === "MEGA") rows = rows.filter((p) => p.assetsEok >= 10_000);
+    const selected = analyticsInstitutions.find((p)=>p.cd===analyticsInstitutionCd);
+    if (selected && !rows.some((p)=>p.cd===selected.cd)) rows = [selected,...rows];
     return rows;
-  }, [analyticsInstitutions, scatterMode]);
+  }, [analyticsInstitutions, scatterMode, analyticsInstitutionCd]);
 
   const scatterKeyword = scatterAppliedQuery.toLocaleLowerCase().replace(/\\s+/g,"");
   const isScatterMatch = (p: typeof analyticsPoints[number]) => Boolean(scatterKeyword) && [p.name,p.city,p.region,p.cd].some((v)=>String(v ?? "").toLocaleLowerCase().replace(/\\s+/g,"").includes(scatterKeyword));
@@ -759,10 +758,10 @@ export default function App() {
                     </select></label>
                   </div>
                   <div className="analytics-search-wrap">
-                    <input className="analytics-search" type="search" placeholder="농협명·시군명·권역·코드 검색 (예: 부천)" value={scatterQuery} onChange={(e)=>{setScatterQuery(e.target.value);setAnalyticsInstitutionCd("");}} />
+                    <input className="analytics-search" type="search" placeholder="농협명·시군명·권역·코드 검색 (예: 부천)" defaultValue="" onChange={(e)=>{const value=e.target.value;if(scatterSearchTimer.current!==null)window.clearTimeout(scatterSearchTimer.current);scatterSearchTimer.current=window.setTimeout(()=>setScatterAppliedQuery(value.trim()),220);setAnalyticsInstitutionCd("");}} />
                     {scatterAppliedQuery && <div className="analytics-search-results">
                       <div className="analytics-search-count">{matchedAnalyticsInstitutions.length ? matchedAnalyticsInstitutions.length+"개 검색 결과 · 선택하면 차트에서 강조" : "검색 결과가 없습니다. 권역·시군 선택을 확인해 주세요."}</div>
-                      {matchedAnalyticsInstitutions.slice(0,8).map((p)=><button type="button" key={p.cd} onClick={()=>{setAnalyticsRegion(p.region);setAnalyticsCity(p.city || "ALL");setAnalyticsInstitutionCd(p.cd);setScatterQuery("");setScatterAppliedQuery("");}}><strong>{p.name}</strong><span>{p.region} · {p.city || "시·군 미상"}</span></button>)}
+                      {matchedAnalyticsInstitutions.slice(0,8).map((p)=><button type="button" key={p.cd} onClick={()=>{setAnalyticsRegion(p.region);setAnalyticsCity(p.city || "ALL");setAnalyticsInstitutionCd(p.cd);setScatterAppliedQuery("");}}><strong>{p.name}</strong><span>{p.region} · {p.city || "시·군 미상"}</span></button>)}
                     </div>}
                   </div>
                   {analyticsInstitutionCd && selectedAnalyticsInstitution && <div className="analytics-selected-chip"><span className="selected-pulse"/>선택됨 <strong>{selectedAnalyticsInstitution.name}</strong><span>{selectedAnalyticsInstitution.region} · {selectedAnalyticsInstitution.city}</span><button type="button" onClick={()=>setAnalyticsInstitutionCd("")}>선택 해제</button></div>}
