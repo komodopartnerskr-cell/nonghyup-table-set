@@ -20,7 +20,7 @@ import {
 } from "./lib";
 
 type SortKey = "assets" | "liabilityRatio" | "netIncome" | "npl" | "ldr" | "name";
-type ViewTab = "overview" | "analytics" | "risk" | "benchmark" | "regional" | "merger" | "data" | "directory";
+type ViewTab = "overview" | "analytics" | "risk" | "benchmark" | "regional" | "merger" | "directory";
 type QuickFilter = "ALL" | "LOSS" | "HIGH_DEBT" | "MEGA" | "HIGH_LDR";
 type KpiKey = "count" | "assets" | "liabRatio" | "netIncome";
 type CompareTab = "compare" | "merger";
@@ -162,6 +162,9 @@ export default function App() {
   const [compare, setCompare] = useState<Set<string>>(new Set());
   const [showCompare, setShowCompare] = useState(false);
   const [compareTab, setCompareTab] = useState<CompareTab>("compare");
+  const [mergerLeft, setMergerLeft] = useState("");
+  const [mergerRight, setMergerRight] = useState("");
+  const [manualMergerPairs, setManualMergerPairs] = useState<[string, string][]>([]);
 
   const [detailCd, setDetailCd] = useState<string | null>(null);
   const [detail, setDetail] = useState<InstitutionDetailResponse | null>(null);
@@ -424,15 +427,19 @@ export default function App() {
     if (!data) return [];
     const groups=new Map<string,DashboardRow[]>();
     for(const row of data.institutions){const city=(row.city_name||"").trim(),reg=normalizeRegion(row.region_name);if(!city||!reg)continue;const key=reg+"|"+city;const group=groups.get(key)||[];group.push(row);groups.set(key,group);}
-    const pairs:{a:DashboardRow;b:DashboardRow;score:number;city:string;region:string;assets:number;ni:number}[]=[];
+    const pairs:{a:DashboardRow;b:DashboardRow;score:number;city:string;region:string;assets:number;ni:number;manual?:boolean}[]=[];
     for(const [key,rows] of groups){if(rows.length<2)continue;const parts=key.split("|"),reg=parts[0],city=parts.slice(1).join("|");for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){const a=rows[i],b=rows[j],aa=valueOf(a,"SQ003:A")??0,ba=valueOf(b,"SQ003:A")??0;if(aa<=0||ba<=0)continue;pairs.push({a,b,score:Math.round(Math.min(aa,ba)/Math.max(aa,ba)*100),city,region:reg,assets:aa+ba,ni:(valueOf(a,"SQ005:A")??0)+(valueOf(b,"SQ005:A")??0)});}}
-    return pairs.sort((a,b)=>b.score-a.score).slice(0,12);
-  },[data]);
-
-  const dataQuality = useMemo(() => [
-    {key:"SQ003:A",label:"자산총계"},{key:"SQ004:A4",label:"부채총계"},{key:"SQ004:AA",label:"자본총계"},{key:"SQ005:A",label:"당기순이익"},
-    {key:"SQ008:C",label:"ROA"},{key:"SQ008:D",label:"ROE"},{key:"SQ009:C",label:"예대율"},{key:"SQ007:C",label:"고정이하여신비율"}
-  ].map((m)=>{const available=activeRows.filter((r)=>valueOf(r,m.key)!=null).length;const months=activeRows.map((r)=>r.metrics[m.key]?.base_month).filter((v):v is string=>Boolean(v)).sort();return {...m,available,missing:activeRows.length-available,coverage:activeRows.length?available/activeRows.length*100:0,latest:months.length ? months[months.length - 1] : "—"};}),[activeRows]);
+    const automatic = pairs.sort((a,b)=>b.score-a.score).slice(0,12);
+    const manual = manualMergerPairs.map(([aCd,bCd]) => {
+      const a=data.institutions.find((r)=>r.finance_cd===aCd);
+      const b=data.institutions.find((r)=>r.finance_cd===bCd);
+      if(!a||!b)return null;
+      const aa=valueOf(a,"SQ003:A")??0,ba=valueOf(b,"SQ003:A")??0;
+      return {a,b,score:aa>0&&ba>0?Math.round(Math.min(aa,ba)/Math.max(aa,ba)*100):0,city:a.city_name||b.city_name||"지역 미상",region:normalizeRegion(a.region_name)||normalizeRegion(b.region_name)||"권역 미상",assets:aa+ba,ni:(valueOf(a,"SQ005:A")??0)+(valueOf(b,"SQ005:A")??0),manual:true};
+    }).filter((p):p is NonNullable<typeof p>=>p!==null);
+    const manualKeys = new Set(manual.map((p)=>[p.a.finance_cd,p.b.finance_cd].sort().join("|")));
+    return [...manual,...automatic.filter((p)=>!manualKeys.has([p.a.finance_cd,p.b.finance_cd].sort().join("|")))];
+  },[data,manualMergerPairs]);
 
 
   const structureStats = useMemo(() => {
@@ -547,7 +554,6 @@ export default function App() {
             <button className={`nav-tab ${tab === "benchmark" ? "active" : ""}`} onClick={() => setTab("benchmark")}>상대평가</button>
             <button className={`nav-tab ${tab === "regional" ? "active" : ""}`} onClick={() => setTab("regional")}>지역분석</button>
             <button className={`nav-tab ${tab === "merger" ? "active" : ""}`} onClick={() => setTab("merger")}>합병 후보</button>
-            <button className={`nav-tab ${tab === "data" ? "active" : ""}`} onClick={() => setTab("data")}>데이터센터</button>
             <button className={`nav-tab ${tab === "directory" ? "active" : ""}`} onClick={() => setTab("directory")}>농협 목록</button>
           </nav>
           <div className="top-actions">
@@ -562,8 +568,8 @@ export default function App() {
           <section className="hero-title-row hero-banner fade-up">
             <div className="hero-copy">
               <span className="eyebrow">COOP INSIGHT · LOCAL FINANCE, CONNECTED</span>
-              <h1>지역농협의 현재를 읽고,<br/>내일의 방향을 찾다.</h1>
-              <p className="hero-sub">전국 지역농협의 재무 데이터로 경영 현황과 지역별 흐름을 한눈에 살펴보세요.</p>
+              <h1>지역농협의 오늘과 내일을 데이터로 읽다</h1>
+              <p className="hero-sub">전국 1,190개 지역농협의 재무 현황과 지역별 흐름을 한눈에 확인하세요.</p>
               <div className="hero-actions">
                 <button className="hero-action primary" onClick={() => setTab("analytics")}>재무 분석 시작 <span>↗</span></button>
                 <button className="hero-action secondary" onClick={() => setTab("directory")}>조합 찾아보기 <span>→</span></button>
@@ -609,7 +615,7 @@ export default function App() {
                               className={`tile-cell ${region === code ? "active" : ""}`}
                               style={{
                                 gridRow: r, gridColumn: c,
-                                backgroundColor: !item ? "#F4F7FB" : ni < 0 ? "rgba(229, 83, 83, 0.18)" : `rgba(22, 93, 255, ${0.10 + ratio * 0.72})`,
+                                backgroundColor: !item ? "#F4F7FB" : ni < 0 ? "rgba(229, 83, 83, 0.18)" : `rgba(8, 127, 91, ${0.12 + ratio * 0.72})`,
                                 color: !item ? SW_INK_SOFT : ni < 0 ? SW_TERRA_DEEP : isDarkText ? SW_INK : "#FFFFFF",
                               }}
                               onClick={() => item && setRegion(region === code ? "ALL" : code)}
@@ -1061,26 +1067,29 @@ export default function App() {
                   <div className="insight-kpi"><span>적자 포함 후보</span><strong>{fmtNumber(mergerCandidates.filter((p)=>(valueOf(p.a,"SQ005:A")??0)<0||(valueOf(p.b,"SQ005:A")??0)<0).length)}쌍</strong><small>한 곳 이상 적자</small></div>
                   <div className="insight-kpi"><span>선별 기준</span><strong>규모 유사도</strong><small>행정구역 필드 기준</small></div>
                 </section>
-                <section className="panel"><div className="panel-head"><div><h2>합병 후보 페어</h2><p>선택하면 기존 합병 시뮬레이터에서 두 조합을 비교합니다.</p></div></div>
-                  <div className="candidate-grid">{mergerCandidates.map((p,i)=><div className="candidate-card" key={p.a.finance_cd+"-"+p.b.finance_cd}><div className="candidate-top"><span>후보 {i+1}</span><strong>{p.score}% 규모 유사</strong></div><div className="candidate-pair"><button onClick={()=>openDetail(p.a.finance_cd)}>{p.a.finance_nm}</button><span>+</span><button onClick={()=>openDetail(p.b.finance_cd)}>{p.b.finance_nm}</button></div><div className="candidate-meta">{p.region} · {p.city} · 합산 자산 {fmtKrw(p.assets)} · 순이익 {fmtKrw(p.ni)}</div><button className="btn btn-primary candidate-action" onClick={()=>{setCompare(new Set([p.a.finance_cd,p.b.finance_cd]));setCompareTab("merger");setShowCompare(true);}}>비교·합병 시뮬레이션 열기 <span>↗</span></button></div>)}
+                <section className="panel merger-add-panel">
+                  <div className="panel-head"><div><h2>합병 후보 직접 추가</h2><p>비교할 두 지역농협을 선택한 뒤 후보로 등록하세요.</p></div></div>
+                  <div className="merger-add-controls">
+                    <label>첫 번째 조합<select value={mergerLeft || data?.institutions[0]?.finance_cd || ""} onChange={(e)=>setMergerLeft(e.target.value)}>
+                      {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
+                    </select></label>
+                    <span className="merger-add-plus">+</span>
+                    <label>두 번째 조합<select value={mergerRight || data?.institutions.find((r)=>r.finance_cd!== (mergerLeft || data?.institutions[0]?.finance_cd))?.finance_cd || ""} onChange={(e)=>setMergerRight(e.target.value)}>
+                      {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
+                    </select></label>
+                    <button className="btn btn-primary merger-add-button" disabled={!data || !data.institutions.length || (mergerLeft || data.institutions[0]?.finance_cd)===(mergerRight || data.institutions.find((r)=>r.finance_cd!==data.institutions[0]?.finance_cd)?.finance_cd)} onClick={()=>{
+                      const a=mergerLeft || data.institutions[0]?.finance_cd;
+                      const b=mergerRight || data.institutions.find((r)=>r.finance_cd!==a)?.finance_cd;
+                      if(!a||!b||a===b)return;
+                      setManualMergerPairs((prev)=>prev.some(([x,y])=>(x===a&&y===b)||(x===b&&y===a))?prev:[...prev,[a,b]]);
+                    }}>+ 후보 추가</button>
+                  </div>
+                  <p className="merger-add-help">직접 추가한 후보는 자동 추천 목록과 별도로 상단에 표시됩니다. 서로 다른 조합을 선택해야 합니다.</p>
+                </section>
+                <section className="panel"><div className="panel-head"><div><h2>합병 후보 페어</h2><p>후보를 선택하면 두 조합의 재무 비교와 가상 합병 결과를 확인할 수 있습니다.</p></div></div>
+                  <div className="candidate-grid">{mergerCandidates.map((p,i)=><div className="candidate-card" key={p.a.finance_cd+"-"+p.b.finance_cd}><div className="candidate-top"><span>{p.manual ? "직접 추가 후보" : `자동 추천 ${i+1}`}</span><strong>{p.score}% 규모 유사</strong></div><div className="candidate-pair"><button onClick={()=>openDetail(p.a.finance_cd)}>{p.a.finance_nm}</button><span>+</span><button onClick={()=>openDetail(p.b.finance_cd)}>{p.b.finance_nm}</button></div><div className="candidate-meta">{p.region} · {p.city} · 합산 자산 {fmtKrw(p.assets)} · 순이익 {fmtKrw(p.ni)}</div><button className="btn btn-primary candidate-action" onClick={()=>{setCompare(new Set([p.a.finance_cd,p.b.finance_cd]));setCompareTab("merger");setShowCompare(true);}}>비교·합병 시뮬레이션 열기 <span>↗</span></button></div>)}
                   {mergerCandidates.length===0&&<div className="empty">동일 시·군 필드에서 비교 가능한 조합 쌍을 찾지 못했습니다. 지역·시군 데이터의 입력 상태를 확인하세요.</div>}</div>
                 </section>
-              </div>
-            )}
-
-            {tab === "data" && (
-              <div className="bento-stack fade-up">
-                <section className="insight-heading"><div><span className="eyebrow-dark">DATA QUALITY / COVERAGE</span><h2>분석에 사용되는 데이터 상태</h2><p>지표별 수집 범위와 최신 기준월을 확인합니다.</p></div><div className="insight-heading-meta">{fmtNumber(activeRows.length)}개 조합 기준</div></section>
-                <section className="insight-kpi-grid">
-                  <div className="insight-kpi"><span>대상 조합</span><strong>{fmtNumber(activeRows.length)}개</strong><small>현재 선택 범위</small></div>
-                  <div className="insight-kpi"><span>확인된 기준월 수</span><strong>{fmtNumber(data?.base_months.length??0)}개</strong><small>DB에서 반환된 고유 기준월</small></div>
-                  <div className="insight-kpi"><span>최신 기준월</span><strong>{(data?.base_months.slice().sort() ?? []).slice(-1)[0] ?? "—"}</strong><small>전체 관측치 기준</small></div>
-                  <div className="insight-kpi"><span>분석 지표</span><strong>{dataQuality.length}개</strong><small>핵심 재무지표</small></div>
-                </section>
-                <section className="panel"><div className="panel-head"><div><h2>지표별 데이터 커버리지</h2><p>값이 존재하는 조합 수 / 현재 선택한 조합 수</p></div></div>
-                  <div className="coverage-list">{dataQuality.map((m)=><div className="coverage-row" key={m.key}><div className="coverage-head"><strong>{m.label}</strong><span>{fmtNumber(m.available)} / {fmtNumber(activeRows.length)}개 · {fmtPercent(m.coverage,1)}</span></div><div className="coverage-track"><i style={{width:m.coverage+"%"}}/></div><small>최신 기준월 {m.latest} · 결측 {fmtNumber(m.missing)}개</small></div>)}</div>
-                </section>
-                <section className="panel"><div className="panel-head"><div><h2>데이터 해석 유의사항</h2><p>분석 결과를 외부에 제시하기 전 확인할 사항</p></div></div><ul className="method-list"><li>공시되지 않은 지표는 0으로 간주하지 않고 결측으로 처리합니다.</li><li>지역 평균은 해당 지표가 공시된 조합의 단순 평균이며 자산 가중 평균과 다를 수 있습니다.</li><li>연도·반기·분기 데이터가 함께 존재할 수 있으므로 지표별 기준월과 기간 구분을 확인해야 합니다.</li><li>상대평가 점수와 조기경보 점수는 탐색용 계산치이며 공식 등급이나 부실 예측 결과가 아닙니다.</li></ul></section>
               </div>
             )}
 
