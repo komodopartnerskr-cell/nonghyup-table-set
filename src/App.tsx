@@ -301,7 +301,7 @@ export default function App() {
   const filteredAnalytics = useMemo(() => {
     let rows = analyticsPoints;
     if (scatterMode === "RISK") {
-      rows = rows.filter((p) => (p.roa ?? 0) < 0 || (p.npl ?? 0) >= 3 || (p.debtRatio ?? 0) >= 1500);
+      rows = rows.filter((p) => (p.roa ?? 0) < 0 || (p.npl ?? 0) >= 3 || (p.ldr ?? 0) >= 100 || (p.netIncome ?? 0) < 0);
     } else if (scatterMode === "PROFIT") {
       rows = rows.filter((p) => (p.roa ?? 0) >= 0.5);
     } else if (scatterMode === "MEGA") {
@@ -813,7 +813,7 @@ export default function App() {
                                 <Cell
                                   key={i}
                                   fill={(p.roa ?? 0) < 0 ? SW_TERRA_DEEP : SW_SAGE_DEEP}
-                                  fillOpacity={highlighted ? 1 : matched ? 0.72 : 0.08}
+                                  fillOpacity={highlighted ? 1 : matched ? 0.92 : 0.34}
                                   stroke={highlighted ? SW_INK : "#FFFFFF"}
                                   strokeWidth={highlighted ? 2.5 : 0.8}
                                   style={{ cursor: "pointer" }}
@@ -939,8 +939,8 @@ export default function App() {
                       const groups=[
                         {title:"우량 수익형",desc:"ROA 상위 · 예대율 하위",color:"blue",test:(p:typeof analyticsPoints[number])=>(p.roa??-Infinity)>=rm&&(p.ldr??Infinity)<=dm},
                         {title:"레버리지 수익형",desc:"ROA 상위 · 예대율 상위",color:"violet",test:(p:typeof analyticsPoints[number])=>(p.roa??-Infinity)>=rm&&(p.ldr??-Infinity)>dm},
-                        {title:"개선 필요형",desc:"ROA 하위 · 예대율 상위",color:"red",test:(p:typeof analyticsPoints[number])=>(p.roa??Infinity)<rm&&(p.debtRatio??-Infinity)>dm},
-                        {title:"저수익 안정형",desc:"ROA 하위 · 예대율 하위",color:"teal",test:(p:typeof analyticsPoints[number])=>(p.roa??Infinity)<rm&&(p.debtRatio??Infinity)<=dm}
+                        {title:"개선 필요형",desc:"ROA 하위 · 예대율 상위",color:"red",test:(p:typeof analyticsPoints[number])=>(p.roa??Infinity)<rm&&(p.ldr??-Infinity)>dm},
+                        {title:"저수익 안정형",desc:"ROA 하위 · 예대율 하위",color:"teal",test:(p:typeof analyticsPoints[number])=>(p.roa??Infinity)<rm&&(p.ldr??Infinity)<=dm}
                       ];
                       return groups.map((g)=><div key={g.title} className={"position-card "+g.color}><strong>{fmtNumber(analyticsPoints.filter(g.test).length)}개</strong><span>{g.title}</span><small>{g.desc}</small></div>);
                     })()}
@@ -965,10 +965,9 @@ export default function App() {
                     {riskRows.length===0&&<tr><td colSpan={7} className="empty">현재 기준으로 감지된 신호가 없습니다.</td></tr>}
                   </tbody></table></div>
                 </section>
-                <div className="risk-disclaimer">추가 확인이 필요한 조합: 핵심 5개 지표 중 하나 이상이 공시되지 않은 조합 {fmtNumber(riskUnratedCount)}개. 미공시 항목은 위험 신호가 없는 것으로 간주하지 않습니다.</div>
+                <div className="risk-disclaimer">추가 확인이 필요한 조합: 핵심 4개 지표 중 하나 이상이 공시되지 않은 조합 {fmtNumber(riskUnratedCount)}개. 미공시 항목은 위험 신호가 없는 것으로 간주하지 않습니다.</div>
                 <section className="kpi-grid-4">
-                  <div className="panel"><div className="spark-label">당기순손실 (적자) 조합</div><div className="spark-value neg">{fmtNumber(summary.lossCount)}개</div><div className="spark-sub">전체의 {fmtPercent((summary.lossCount / Math.max(summary.count, 1)) * 100)}</div></div>
-                  <div className="panel"><div className="spark-label">부채비율 1,500%+</div><div className="spark-value" style={{ color: SW_TERRA_DEEP }}>{fmtNumber(summary.highDebtCount)}개</div><div className="spark-sub">부채비율은 별도 참고지표</div></div>
+                  <div className="panel"><div className="spark-label">당기순손실 (적자) 조합</div><div className="spark-value neg">{fmtNumber(summary.lossCount)}개</div><div className="spark-sub">전체의 {fmtPercent((summary.lossCount / Math.max(summary.count, 1)) * 100)}</div></div>                  <div className="panel"><div className="spark-label">NPL 3% 이상 조합</div><div className="spark-value" style={{ color: SW_TERRA_DEEP }}>{fmtNumber(activeRows.filter((r) => (valueOf(r, "SQ007:C") ?? 0) >= 3).length)}개</div><div className="spark-sub">고정이하여신비율 기준</div></div>
                   <div className="panel"><div className="spark-label">예대율 100%+ 조합</div><div className="spark-value" style={{ color: SW_TERRA_DEEP }}>{fmtNumber(summary.highLdrCount)}개</div><div className="spark-sub">대출금 ≥ 예수금</div></div>
                   <div className="panel"><div className="spark-label">평균 고정이하여신비율</div><div className="spark-value">{fmtPercent(summary.avgNpl, 2)}</div><div className="spark-sub">NPL 공시 조합 평균</div></div>
                 </section>
