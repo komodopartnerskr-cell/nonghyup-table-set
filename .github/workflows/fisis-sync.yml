@@ -13,7 +13,7 @@ jobs:
       matrix:
         include:
           - { region: "농협(강원)", slug: gangwon }
-          # ↓ 디버그 끝나면 아래 주석 해제
+          # ↓ 테스트 성공 후 아래 주석 해제
           # - { region: "농협(경기)", slug: gyeonggi }
           # - { region: "농협(경남)", slug: gyeongnam }
           # - { region: "농협(경북)", slug: gyeongbuk }
@@ -45,11 +45,6 @@ jobs:
           FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
         run: python scripts/fisis_sync.py --out data/fisis
 
-      - name: Debug term values
-        env:
-          FISIS_AUTH: ${{ secrets.FISIS_AUTH }}
-        run: python scripts/debug_term.py
-
       - name: Build finance_codes for region
         run: |
           python - <<PY
@@ -78,11 +73,7 @@ jobs:
             --out data/fisis \
             --finance-codes data/finance_codes.json \
             --metrics metrics.json \
-            --delay 0.05 \
-            --start-annual 202312 \
-            --end-annual 202512 \
-            --start-quarter 202301 \
-            --end-quarter 202612
+            --delay 0.05
 
       - name: Upload artifacts
         if: always()
