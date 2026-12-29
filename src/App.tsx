@@ -110,6 +110,21 @@ export default function App() {
 
   const compareRows = data?.institutions.filter((r) => compare.has(r.finance_cd)) ?? [];
 
+  const regionStats = useMemo(() => {
+    if (!data) return [];
+    const map = new Map<string, { name: string; count: number; assets: number; netIncome: number }>();
+    for (const row of data.institutions) {
+      const name = row.region_name || "지역 미분류";
+      const item = map.get(name) ?? { name, count: 0, assets: 0, netIncome: 0 };
+      item.count += 1;
+      item.assets += valueOf(row, "SQ003:A") ?? 0;
+      item.netIncome += valueOf(row, "SQ005:A") ?? 0;
+      map.set(name, item);
+    }
+    return [...map.values()].sort((a, b) => b.assets - a.assets);
+  }, [data]);
+
+
   return (
     <div className="app">
       <header className="header">
@@ -142,7 +157,7 @@ export default function App() {
           <>
             {summary && (
               <div className="summary-grid">
-                <SummaryCard label="전체 농협" value={`${summary.count.toLocaleString()}개`} sub="활성 조합" />
+                <SummaryCard label="전체 농협" value={`${summary.count.toLocaleString("ko-KR")}개`} sub="활성 조합" />
                 <SummaryCard label="총 자산" value={formatKrw(summary.assets)} sub="합산" />
                 <SummaryCard label="평균 부채비율" value={formatPercent(summary.liabilityRatio)} sub="부채 ÷ 자본" />
                 <SummaryCard
@@ -153,6 +168,125 @@ export default function App() {
                 />
               </div>
             )}
+
+            <section className="dashboard-overview">
+              <div className="section-heading">
+                <div>
+                  <div className="eyebrow">NATIONAL OVERVIEW</div>
+                  <h1>전국 지역농협 현황</h1>
+                  <p>전국 농협의 최신 재무정보를 권역별로 살펴보세요.</p>
+                </div>
+                <div className="overview-meta">
+                  <span className="status-dot" />
+                  {formatMonth(data.base_months[data.base_months.length - 1] ?? "")} 기준 데이터
+                </div>
+              </div>
+
+              <div className="overview-grid">
+                <section className="card region-map-card">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>권역별 농협 분포</h2>
+                      <p>지역을 선택하면 해당 농협 목록을 확인할 수 있어요.</p>
+                    </div>
+                    {region !== "ALL" && (
+                      <button className="text-button" onClick={() => setRegion("ALL")}>전체 보기</button>
+                    )}
+                  </div>
+                  <div className="map-and-legend">
+                    <div className="korea-map" role="group" aria-label="권역 선택">
+                      <div className="map-shape" />
+                      {regionStats.map((item, index) => {
+                        const positions: Record<string, [number, number]> = {
+                          "서울": [48, 23], "서울특별시": [48, 23],
+                          "경기": [56, 17], "경기도": [56, 17],
+                          "인천": [34, 26], "인천광역시": [34, 26],
+                          "강원": [76, 24], "강원도": [76, 24], "강원특별자치도": [76, 24],
+                          "충북": [62, 39], "충청북도": [62, 39],
+                          "충남": [35, 43], "충청남도": [35, 43], "대전": [51, 48], "대전광역시": [51, 48],
+                          "세종": [45, 39], "세종특별자치시": [45, 39],
+                          "전북": [40, 61], "전라북도": [40, 61], "전북특별자치도": [40, 61],
+                          "광주": [30, 76], "광주광역시": [30, 76],
+                          "전남": [43, 83], "전라남도": [43, 83],
+                          "경북": [76, 53], "경상북도": [76, 53], "대구": [72, 64], "대구광역시": [72, 64],
+                          "경남": [65, 79], "경상남도": [65, 79], "부산": [83, 82], "부산광역시": [83, 82],
+                          "울산": [88, 70], "울산광역시": [88, 70], "제주": [23, 96], "제주특별자치도": [23, 96]
+                        };
+                        const key = Object.keys(positions).find(k => item.name.includes(k));
+                        const [x, y] = key ? positions[key] : [18 + (index % 5) * 16, 18 + Math.floor(index / 5) * 22];
+                        return (
+                          <button
+                            key={item.name}
+                            className={`map-point ${region === item.name ? "active" : ""}`}
+                            style={{ left: `${x}%`, top: `${y}%` }}
+                            onClick={() => setRegion(item.name)}
+                            title={`${item.name} · ${item.count.toLocaleString()}개`}
+                          >
+                            <span className="map-point-dot" />
+                            <span className="map-point-label">{item.name.replace(/특별자치도|특별자치시|광역시|특별시|도$/g, "")}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="region-legend">
+                      {regionStats.slice(0, 8).map((item, index) => (
+                        <button key={item.name} className={`region-legend-row ${region === item.name ? "active" : ""}`}
+                          onClick={() => setRegion(item.name)}>
+                          <span className="legend-rank">{String(index + 1).padStart(2, "0")}</span>
+                          <span className="region-legend-name">{item.name}</span>
+                          <strong>{item.count.toLocaleString()}개</strong>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </section>
+
+                <section className="card region-chart-card">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>권역별 자산 규모</h2>
+                      <p>최신 기준월의 지역별 자산 합계</p>
+                    </div>
+                    <span className="chart-unit">단위: 억원</span>
+                  </div>
+                  <div className="region-chart">
+                    <ResponsiveContainer width="100%" height={280}>
+                      <BarChart data={regionStats.slice(0, 9).map(x => ({ ...x, assetsEok: x.assets / 100000 }))} layout="vertical"
+                        margin={{ top: 4, right: 16, left: 8, bottom: 4 }}>
+                        <XAxis type="number" hide />
+                        <YAxis type="category" dataKey="name" width={72} tick={{ fontSize: 12, fill: "#6B7684" }} axisLine={false} tickLine={false} />
+                        <Tooltip formatter={(v: any) => [`${Number(v).toLocaleString("ko-KR", { maximumFractionDigits: 0 })}억원`, "자산"]} />
+                        <Bar dataKey="assetsEok" fill="#3182F6" radius={[0, 6, 6, 0]} barSize={17} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="chart-footnote">지역별 합산값이며, 개별 조합의 상세 재무정보는 목록에서 확인할 수 있습니다.</div>
+                </section>
+              </div>
+
+              <div className="insight-strip">
+                <div>
+                  <span className="insight-label">가장 많은 농협이 등록된 지역</span>
+                  <strong>{[...regionStats].sort((a, b) => b.count - a.count)[0]?.name ?? "—"}</strong>
+                </div>
+                <div>
+                  <span className="insight-label">해당 지역 기관 수</span>
+                  <strong>{([ ...regionStats ].sort((a, b) => b.count - a.count)[0]?.count ?? 0).toLocaleString()}개</strong>
+                </div>
+                <div>
+                  <span className="insight-label">전국 비교 대상</span>
+                  <strong>{data.institutions.length.toLocaleString()}개 조합</strong>
+                </div>
+              </div>
+            </section>
+
+            <div className="list-section-heading">
+              <div>
+                <div className="eyebrow">INSTITUTION DIRECTORY</div>
+                <h2>{region === "ALL" ? "전체 지역농협" : `${region} 농협 목록`}</h2>
+                <p>농협을 선택하면 실제 적재된 재무 관측치와 추이를 확인할 수 있습니다.</p>
+              </div>
+            </div>
 
             <div className="card filter-bar">
               <div className="filter-group">
@@ -178,7 +312,7 @@ export default function App() {
                   <option value="name">이름순</option>
                 </select>
               </div>
-              <div className="filter-count">{filtered.length.toLocaleString()}개</div>
+              <div className="filter-count">{filtered.length.toLocaleString("ko-KR")}개</div>
             </div>
 
             <div className="card table-card">
@@ -228,7 +362,7 @@ export default function App() {
                 <div className="pagination">
                   <button className="btn btn-ghost" disabled={safePage === 0}
                     onClick={() => setPage((p) => Math.max(0, p - 1))}>이전</button>
-                  <span className="page-info">{safePage + 1} / {totalPages}</span>
+                  <span className="page-info">{(safePage + 1).toLocaleString("ko-KR")} / {totalPages.toLocaleString("ko-KR")}</span>
                   <button className="btn btn-ghost" disabled={safePage >= totalPages - 1}
                     onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}>다음</button>
                 </div>
@@ -236,6 +370,10 @@ export default function App() {
             </div>
           </>
         )}
+        <footer className="dashboard-footer">
+          <span>COOP INSIGHT</span>
+          <span>전국 지역농협 재무 데이터 모니터링</span>
+        </footer>
       </main>
 
       {compare.size > 0 && !showCompare && (
