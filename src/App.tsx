@@ -540,7 +540,7 @@ export default function App() {
     <div className="app">
       <header className="top-bar">
         <div className="top-bar-inner">
-          <div className="sidebar-brand"><div className="sidebar-brand-mark">CI</div><div className="sidebar-brand-copy"><strong>COOP INSIGHT</strong><span>LOCAL FINANCE INTELLIGENCE</span></div></div>
+          <div className="sidebar-brand"><div className="sidebar-brand-mark">NH</div><div className="sidebar-brand-copy"><strong>NH INSIGHT</strong><span>NATIONAL AGRICULTURAL FINANCE INTELLIGENCE</span></div></div>
           <div className="sidebar-section-label">WORKSPACE</div>
           <nav className="nav-tabs" role="tablist">
             <button className={`nav-tab ${tab === "overview" ? "active" : ""}`} onClick={() => setTab("overview")}>전국 현황</button>
@@ -561,7 +561,7 @@ export default function App() {
         {tab !== "overview" && (
           <section className="workspace-page-heading">
             <div className="workspace-heading-copy">
-              <span className="workspace-overline">COOP INSIGHT / WORKSPACE</span>
+              <span className="workspace-overline">NH INSIGHT / WORKSPACE</span>
               <h1>{tab === "analytics" ? "재무 분석" : tab === "risk" ? "건전성 및 리스크" : tab === "benchmark" ? "동종 조합 상대평가" : tab === "merger" ? "합병 후보 분석" : "지역농협 디렉터리"}</h1>
               <p>{tab === "analytics" ? "전국 지역농협의 수익성·규모·재무구조를 다각도로 분석합니다." : tab === "risk" ? "고정이하여신과 수익성 지표를 바탕으로 잠재 위험을 탐지합니다." : tab === "benchmark" ? "유사한 자산 규모의 조합과 핵심 경영지표를 비교합니다." : tab === "merger" ? "지역 기반의 조합 조합 가능성과 통합 후 규모를 검토합니다." : "지역·시군 단위로 조합을 탐색하고 상세 재무정보를 확인합니다."}</p>
             </div>
@@ -575,7 +575,7 @@ export default function App() {
         {tab === "overview" && (
           <section className="hero-title-row hero-banner fade-up">
             <div className="hero-copy">
-              <span className="eyebrow">COOP INSIGHT · LOCAL FINANCE, CONNECTED</span>
+              <span className="eyebrow">NH INSIGHT · LOCAL FINANCE, CONNECTED</span>
               <h1>지역농협의 오늘과 내일을 데이터로 읽다</h1>
               <p className="hero-sub">전국 1,190개 지역농협의 재무 현황과 지역별 흐름을 한눈에 확인하세요.</p>
               <div className="hero-actions">
