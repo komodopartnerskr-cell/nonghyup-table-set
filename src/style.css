@@ -2944,3 +2944,46 @@ button { -webkit-tap-highlight-color:transparent }
   .nav-tab {height:33px!important;min-height:33px!important;font-size:9px!important}
   .chip-reset {height:27px!important;padding:0 6px!important;font-size:8px!important}
 }
+
+
+/* Minimal navigation */
+.top-bar {
+  background:#fff!important;
+  border-right:1px solid #edf0ee!important;
+  box-shadow:none!important;
+}
+.top-bar-inner {padding:22px 13px 16px!important}
+.sidebar-brand {padding:2px 8px 20px!important;gap:9px!important}
+.sidebar-brand-mark {
+  width:34px!important;height:34px!important;flex-basis:34px!important;
+  border-radius:8px!important;background:#08794f!important;box-shadow:none!important;
+}
+.sidebar-brand-copy strong {font-size:14px!important;letter-spacing:.035em!important;color:#24372f!important}
+.sidebar-brand-copy span {display:none!important}
+.sidebar-section-label {display:none!important}
+.nav-tabs {gap:3px!important}
+.nav-tab {
+  min-height:39px!important;height:39px!important;flex-basis:39px!important;
+  padding:0 10px!important;border:0!important;border-radius:6px!important;
+  background:transparent!important;color:#68766f!important;
+  font-size:12px!important;font-weight:550!important;box-shadow:none!important;
+}
+.nav-tab::before {display:none!important}
+.nav-tab:hover {background:#f5f7f6!important;color:#176849!important}
+.nav-tab.active {
+  background:#edf5f0!important;border:0!important;
+  color:#126244!important;box-shadow:inset 2px 0 0 #16845d!important;font-weight:700!important;
+}
+.top-actions {padding:8px 5px 0!important}
+.chip-reset {background:#f7f9f8!important;border:1px solid #edf0ee!important;box-shadow:none!important}
+@media (max-width:760px) {
+  .top-bar {background:#fff!important;border-bottom:1px solid #edf0ee!important;box-shadow:none!important;backdrop-filter:none!important}
+  .top-bar-inner {gap:7px 9px!important;padding:9px 11px 10px!important}
+  .sidebar-brand {padding:0!important}
+  .sidebar-brand-mark {width:29px!important;height:29px!important;flex-basis:29px!important;border-radius:7px!important}
+  .sidebar-brand-copy strong {font-size:12px!important}
+  .top-actions {padding:0!important}
+  .nav-tabs {grid-auto-rows:33px!important;gap:4px!important;padding-top:2px!important}
+  .nav-tab {height:33px!important;min-height:33px!important;border:0!important;border-radius:5px!important;background:transparent!important;font-size:10px!important}
+  .nav-tab.active {background:#edf5f0!important;box-shadow:none!important}
+}
