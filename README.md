@@ -171,3 +171,33 @@ FISIS에서 실제 제공하는 기준월과 공시 시차를 확인합니다. �
 - GitHub Actions 빌드 검사
 
 실제 전국 지역농협의 코드 선별, FISIS 통계표·계정 매핑, 원천 데이터 수집 및 검증은 API 키와 응답 원본을 이용해 별도로 완료해야 합니다. 현재 대시보드 샘플 수치는 실데이터가 아닙니다.
+
+
+## 10. 지역 농업·인구 기반 데이터 (SGIS)
+
+지역농협의 영업기반을 보조적으로 분석하기 위해 국가데이터처 SGIS 센서스 통계를 수집합니다.
+
+- API: SGIS 총조사 주요지표 `/stats/population.json`
+- 대상 연도: 2020년, 2025년
+- 지역 단위: 시군구(행정구역 코드 5자리)
+- 수집 지표: 총인구, 평균연령, 노령화지수, 노년부양비, 농가 수, 농가인구, 사업체 수, 종사자 수
+- D1 테이블: `regional_context_observations`
+- 중복 키: 출처 + 연도 + 행정구역코드 + 지표코드
+
+SGIS 개발자센터에서 Consumer Key / Consumer Secret을 발급받아 로컬 PowerShell 환경변수로 설정합니다. 키는 GitHub나 브라우저에 입력하지 않습니다.
+
+```powershell
+$env:SGIS_CONSUMER_KEY="발급받은 Consumer Key"
+$env:SGIS_CONSUMER_SECRET="발급받은 Consumer Secret"
+$env:IMPORT_TOKEN="Cloudflare IMPORT_TOKEN과 동일한 값"
+
+# D1 스키마 적용 (wrangler.toml의 database_name 확인 후 실행)
+npx wrangler d1 execute coop-insight --remote --file=migrations/0003_regional_context.sql
+
+# SGIS 데이터 수집 및 D1 적재
+python scripts/sgis_sync.py --import-url "https://YOUR-DOMAIN/api/import" --years 2020,2025
+```
+
+`wrangler.toml`의 D1 database_name이 실제 Cloudflare D1 이름과 다르면 명령의 `coop-insight`를 실제 DB 이름으로 바꿉니다. 마이그레이션을 먼저 적용한 뒤 적재 스크립트를 실행합니다. 재실행 시 동일 키는 UPSERT로 갱신되며 기존 FISIS 재무관측치는 삭제하지 않습니다.
+
+SGIS 지역 통계는 개별 농협의 여신건전성 지표가 아닙니다. 농협의 실제 관할구역과 행정구역을 연결한 뒤 영업기반·지역소멸 위험을 설명하는 보조 변수로 사용합니다.
