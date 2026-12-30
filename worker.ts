@@ -254,7 +254,7 @@ async function handleDb(
   const q = url.searchParams.get("q") || "";
   const limit = Math.min(
     Math.max(Number(url.searchParams.get("limit") || 500), 1),
-    2000
+    10000
   );
 
   try {
@@ -296,12 +296,13 @@ async function handleDb(
     if (kind === "regionalIndicators") {
       const year = Number(url.searchParams.get("year") || 0);
       const source = url.searchParams.get("source") || "";
+      const metricKey = url.searchParams.get("metricKey") || "";
       const result = await env.DB!.prepare(`
         SELECT source,year,adm_cd,adm_nm,metric_key,metric_value,unit,fetched_at
         FROM regional_context_observations
-        WHERE (? = 0 OR year = ?) AND (? = '' OR source = ?)
+        WHERE (? = 0 OR year = ?) AND (? = '' OR source = ?) AND (? = '' OR metric_key = ?)
         ORDER BY year DESC,adm_cd,metric_key LIMIT ?
-      `).bind(year,year,source,source,limit).all();
+      `).bind(year,year,source,source,metricKey,metricKey,limit).all();
       return Response.json({data:result.results,count:result.results.length},{headers:NO_CACHE});
     }
 
