@@ -1294,8 +1294,7 @@ function DetailContent({
 }) {
   const { observations } = detail;
   const [histMetric, setHistMetric] = useState<HistMetric>("roa");
-  const [roaDelta, setRoaDelta] = useState(0);
-  const [debtDelta, setDebtDelta] = useState(0);
+  const [historyRange, setHistoryRange] = useState<"ALL" | "5Y" | "10Y">("ALL");
 
   const latestByKey = useMemo(() => {
     const map: Record<string, Observation> = {};
@@ -1331,6 +1330,15 @@ function DetailContent({
     }
     return Object.values(byMonth).sort((a: any, b: any) => a.month.localeCompare(b.month));
   }, [observations]);
+
+  // 기본은 보유한 전체 시계열을 사용하고, 필요할 때만 최근 5년/10년으로 좁힌다.
+  const longTermTs = useMemo(() => {
+    if (historyRange === "ALL" || !ts.length) return ts;
+    const latestMonth = String(ts[ts.length - 1].month);
+    const latestYear = Number(latestMonth.slice(0, 4));
+    const cutoff = latestYear - (historyRange === "5Y" ? 4 : 9);
+    return ts.filter((point: any) => Number(String(point.month).slice(0, 4)) >= cutoff);
+  }, [ts, historyRange]);
 
   /* 시계열 변화 기여도 (기초 -> 기말) */
   const deltas = useMemo(() => {
@@ -1368,23 +1376,7 @@ function DetailContent({
     return { buckets, target };
   }, [peerContext, histMetric, roa, ldr, npl]);
 
-  /* 민감도 시뮬레이션 */
-  const sim = useMemo(() => {
-    const baseAssets = assets ?? 0;
-    const baseRoa = roa ?? 0;
-    const baseDebt = liabilityRatio ?? 0;
-    const adjRoa = baseRoa + roaDelta;
-    const adjDebt = Math.max(0, baseDebt + debtDelta);
-    const adjMult = 1 + adjDebt / 100;
-    const baseNi = netIncome ?? 0;
-    const adjNi = baseAssets * (adjRoa / 100);
-    const baseRoe = roe ?? 0;
-    const adjRoe = adjRoa * adjMult;
-    return [
-      { name: "당기순이익(억)", 현재: toEok(baseNi), 시뮬레이션: toEok(adjNi) },
-      { name: "ROE(%)", 현재: baseRoe, 시뮬레이션: adjRoe },
-    ];
-  }, [assets, roa, roe, netIncome, liabilityRatio, roaDelta, debtDelta]);
+
 
   return (
     <div className="detail-body">
@@ -1465,13 +1457,13 @@ function DetailContent({
         </div>
       )}
 
-      {ts.length > 0 && (
+      {longTermTs.length > 0 && (
         <>
           <div className="detail-section">
-            <div className="section-title">자산 · 부채 · 자본 추이</div>
+            <div className="history-chart-heading"><div className="section-title">자산 · 부채 · 자본 장기 추이</div><div className="history-range-tabs" aria-label="시계열 기간">{([["ALL","전체"],["10Y","최근 10년"],["5Y","최근 5년"]] as const).map(([key,label]) => <button type="button" key={key} className={historyRange===key?"active":""} onClick={()=>setHistoryRange(key)}>{label}</button>)}</div></div>
             <div className="chart-wrap">
               <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={ts} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                <LineChart data={longTermTs} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} vertical={false} />
                   <XAxis dataKey="month" tickFormatter={(v) => formatMonth(String(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => fmtShortAxis(Number(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={64} />
@@ -1484,10 +1476,10 @@ function DetailContent({
             </div>
           </div>
           <div className="detail-section">
-            <div className="section-title">당기순이익 추이</div>
+            <div className="section-title">당기순이익 장기 추이</div>
             <div className="chart-wrap">
               <ResponsiveContainer width="100%" height={190}>
-                <BarChart data={ts} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                <BarChart data={longTermTs} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} vertical={false} />
                   <XAxis dataKey="month" tickFormatter={(v) => formatMonth(String(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => fmtShortAxis(Number(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={64} />
@@ -1500,32 +1492,7 @@ function DetailContent({
         </>
       )}
 
-      {/* 민감도 시뮬레이터 */}
-      <div className="detail-section">
-        <div className="section-title">민감도 분석 시뮬레이터</div>
-        <div className="slider-grid">
-          <div className="slider-box">
-            <div className="slider-head"><span>ROA 변화</span><strong>{roaDelta >= 0 ? "+" : ""}{roaDelta.toFixed(2)}%p</strong></div>
-            <input type="range" min={-0.5} max={0.5} step={0.05} value={roaDelta} onChange={(e) => setRoaDelta(Number(e.target.value))} />
-          </div>
-          <div className="slider-box">
-            <div className="slider-head"><span>부채비율 조정</span><strong>{debtDelta >= 0 ? "+" : ""}{debtDelta}%p</strong></div>
-            <input type="range" min={-200} max={200} step={20} value={debtDelta} onChange={(e) => setDebtDelta(Number(e.target.value))} />
-          </div>
-        </div>
-        <div className="chart-wrap" style={{ height: 170 }}>
-          <ResponsiveContainer width="100%" height={170}>
-            <BarChart data={sim} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 11, fill: SW_INK }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 10, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={44} />
-              <Tooltip contentStyle={DARK_TOOLTIP_STYLE} itemStyle={DARK_TOOLTIP_ITEM} labelStyle={DARK_TOOLTIP_LABEL} />
-              <Bar dataKey="현재" fill="#A9B7CA" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="시뮬레이션" fill="#087F5B" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
+
     </div>
   );
 }
