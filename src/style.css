@@ -2721,3 +2721,73 @@ button:focus-visible,select:focus-visible,input:focus-visible {
   .hero-action {width:100%!important;padding:0 7px!important;font-size:9px!important}
   .hero-action:last-child {grid-column:1/-1!important}
 }
+
+
+/* NH INSIGHT — proportional layout normalization */
+*, *::before, *::after { box-sizing:border-box; }
+html,body { overflow-x:hidden; }
+.app { min-height:100vh; width:100%; }
+@media (min-width: 761px) {
+  .top-bar {
+    position:fixed!important;left:0!important;top:0!important;bottom:0!important;
+    width:238px!important;height:100vh!important;min-height:100vh!important;
+    overflow-y:auto!important;overflow-x:hidden!important;
+    border-right:1px solid #e1e7e9!important;border-bottom:0!important;z-index:50!important;
+  }
+  .top-bar-inner {
+    width:100%!important;max-width:none!important;height:100%!important;min-height:100%!important;
+    margin:0!important;padding:23px 13px 18px!important;
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    justify-content:flex-start!important;gap:0!important;
+  }
+  .sidebar-brand {width:100%!important;min-height:42px!important;flex:0 0 auto!important}
+  .sidebar-section-label {display:block!important;flex:0 0 auto!important;margin:27px 0 10px!important;padding:0 11px!important}
+  .nav-tabs {
+    width:100%!important;height:auto!important;min-height:0!important;flex:0 0 auto!important;
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    gap:3px!important;overflow:visible!important;
+  }
+  .nav-tab {width:100%!important;flex:0 0 39px!important;height:39px!important;justify-content:flex-start!important;text-align:left!important;white-space:nowrap!important}
+  .nav-tab.active::after {display:none!important}
+  .top-actions {
+    width:100%!important;margin-top:auto!important;padding:14px 5px 0!important;
+    display:flex!important;flex-wrap:wrap!important;justify-content:flex-start!important;
+    border-top:1px solid #edf0f1!important;
+  }
+  .container {
+    width:calc(100% - 238px)!important;max-width:none!important;min-width:0!important;
+    margin:0 0 0 238px!important;padding:25px clamp(20px,2.2vw,36px) 54px!important;
+  }
+  .kpi-grid-4 {display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;align-items:stretch!important;gap:12px!important}
+  .kpi-grid-4 > * {min-width:0!important;width:100%!important}
+  .bento-row-main {display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(280px,.9fr)!important;align-items:stretch!important;gap:12px!important}
+  .bento-row-main > * {min-width:0!important;width:100%!important}
+  .bento-row-3 {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch!important;gap:12px!important}
+  .bento-row-3 > * {min-width:0!important;width:100%!important}
+  .panel {height:100%!important;min-width:0!important}
+  .chart-box,.chart-wrap {min-width:0!important;width:100%!important}
+}
+@media (min-width: 761px) and (max-width: 1120px) {
+  .top-bar {width:208px!important}
+  .container {width:calc(100% - 208px)!important;margin-left:208px!important;padding-left:18px!important;padding-right:18px!important}
+  .kpi-grid-4 {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .bento-row-main {grid-template-columns:minmax(0,1fr)!important}
+  .bento-row-3 {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .bento-row-3 > :last-child {grid-column:1/-1!important}
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .top-bar {width:190px!important}
+  .container {width:calc(100% - 190px)!important;margin-left:190px!important;padding-left:14px!important;padding-right:14px!important}
+  .nav-tab {font-size:10px!important;padding-left:8px!important}
+  .sidebar-brand-copy span {font-size:6px!important;letter-spacing:.02em!important}
+  .panel {padding:13px!important}
+}
+@media (max-width: 760px) {
+  .top-bar {position:sticky!important;top:0!important;left:auto!important;bottom:auto!important;height:auto!important;min-height:0!important}
+  .top-bar-inner {height:auto!important;min-height:0!important;display:grid!important;align-items:center!important}
+  .container {margin:0!important;width:100%!important;max-width:none!important}
+  .kpi-grid-4 {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .bento-row-main,.bento-row-3 {grid-template-columns:minmax(0,1fr)!important}
+  .bento-row-main > *, .bento-row-3 > * {width:100%!important;min-width:0!important}
+  .panel {height:auto!important}
+}
