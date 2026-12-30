@@ -1519,35 +1519,204 @@ function DetailContent({
 }
 
 function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: DashboardRow[] }) {
+  const [historyByCode, setHistoryByCode] = useState<Record<string, Observation[]>>({});
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [synergyEok, setSynergyEok] = useState(20);
+  const [integrationEok, setIntegrationEok] = useState(15);
+  const [impairmentPct, setImpairmentPct] = useState(0);
+  const rowKey = rows.map((r) => r.finance_cd).join("|");
+
+  useEffect(() => {
+    let cancelled = false;
+    setHistoryLoading(true);
+    Promise.all(rows.map(async (row) => {
+      try {
+        const response = await fetch("/api/institution?finance_cd=" + encodeURIComponent(row.finance_cd));
+        if (!response.ok) return [row.finance_cd, [] as Observation[]] as const;
+        const json = await response.json();
+        return [row.finance_cd, Array.isArray(json.observations) ? json.observations as Observation[] : []] as const;
+      } catch {
+        return [row.finance_cd, [] as Observation[]] as const;
+      }
+    })).then((items) => {
+      if (cancelled) return;
+      const next: Record<string, Observation[]> = {};
+      items.forEach(([code, observations]) => { next[code] = observations; });
+      setHistoryByCode(next);
+    }).finally(() => { if (!cancelled) setHistoryLoading(false); });
+    return () => { cancelled = true; };
+  }, [rowKey]);
+
   const sumAssets = rows.reduce((s, r) => s + (valueOf(r, "SQ003:A") ?? 0), 0);
   const sumLiab = rows.reduce((s, r) => s + (valueOf(r, "SQ004:A4") ?? 0), 0);
   const sumEq = rows.reduce((s, r) => s + (valueOf(r, "SQ004:AA") ?? 0), 0);
   const sumNi = rows.reduce((s, r) => s + (valueOf(r, "SQ005:A") ?? 0), 0);
+  const sumNpl = rows.reduce((s, r) => s + (valueOf(r, "SQ007:C") ?? 0), 0);
+  const nplCount = rows.filter((r) => valueOf(r, "SQ007:C") != null).length;
   const mergedDebtRatio = sumEq > 0 ? (sumLiab / sumEq) * 100 : 0;
   const mergedRoa = sumAssets > 0 ? (sumNi / sumAssets) * 100 : 0;
   const mergedRoe = sumEq > 0 ? (sumNi / sumEq) * 100 : 0;
+  const writeDown = sumEq * Math.max(0, impairmentPct) / 100;
+  const proFormaAssets = sumAssets - writeDown;
+  const proFormaEquity = sumEq - writeDown;
+  const synergyWon = Math.max(0, synergyEok) * 100_000_000;
+  const integrationWon = Math.max(0, integrationEok) * 100_000_000;
+
+  const historicalSeries = useMemo(() => {
+    const byYear = new Map<number, { netIncome: number; count: number }>();
+    rows.forEach((row) => {
+      const observations = historyByCode[row.finance_cd] ?? [];
+      const annual = new Map<number, Observation[]>();
+      observations.filter((o) => o.value != null && o.list_no === "SQ005" && o.account_cd === "A" && /^\d{6}$/.test(o.base_month)).forEach((o) => {
+        const year = Number(o.base_month.slice(0, 4));
+        const list = annual.get(year) ?? [];
+        list.push(o);
+        annual.set(year, list);
+      });
+      annual.forEach((items, year) => {
+        const december = items.filter((o) => o.base_month.endsWith("12")).sort((a,b)=>a.base_month.localeCompare(b.base_month));
+        const selected = december[december.length - 1] ?? items.sort((a,b)=>a.base_month.localeCompare(b.base_month))[items.length - 1];
+        if (selected?.value == null) return;
+        const current = byYear.get(year) ?? { netIncome: 0, count: 0 };
+        current.netIncome += selected.value;
+        current.count += 1;
+        byYear.set(year, current);
+      });
+    });
+    return [...byYear.entries()]
+      .filter(([, value]) => value.count === rows.length)
+      .map(([year, value]) => ({ year, netIncome: value.netIncome }))
+      .sort((a,b)=>a.year-b.year)
+      .slice(-6);
+  }, [rows, historyByCode]);
+
+  const historicalGrowth = useMemo(() => {
+    if (historicalSeries.length < 2) return 0;
+    const first = historicalSeries[0];
+    const last = historicalSeries[historicalSeries.length - 1];
+    const years = last.year - first.year;
+    if (years <= 0 || first.netIncome <= 0 || last.netIncome <= 0) return 0;
+    const cagr = Math.pow(last.netIncome / first.netIncome, 1 / years) - 1;
+    return Math.max(-0.10, Math.min(0.15, cagr));
+  }, [historicalSeries]);
+
+  const forecasts = [1,2,3].map((year) => {
+    const base = sumNi * Math.pow(1 + historicalGrowth, year);
+    const ramp = year === 1 ? 0.5 : year === 2 ? 0.8 : 1;
+    const netIncome = base + synergyWon * ramp - (year === 1 ? integrationWon : 0);
+    return { year, base, synergy: synergyWon * ramp, integration: year === 1 ? integrationWon : 0, netIncome };
+  });
+
+  const forwardNi = forecasts[2]?.netIncome ?? sumNi;
+  const valuation = [
+    { name: "보수", ke: 0.11, g: 0, value: forwardNi > 0 ? forwardNi / 0.11 : null },
+    { name: "기준", ke: 0.10, g: 0.01, value: forwardNi > 0 ? forwardNi * 1.01 / 0.09 : null },
+    { name: "낙관", ke: 0.09, g: 0.02, value: forwardNi > 0 ? forwardNi * 1.02 / 0.07 : null },
+  ];
 
   const sortedAssets = [...allRows].sort((a, b) => (valueOf(b, "SQ003:A") ?? 0) - (valueOf(a, "SQ003:A") ?? 0));
   const mergedRank = sortedAssets.filter((r) => (valueOf(r, "SQ003:A") ?? 0) > sumAssets).length + 1;
+  const formatEokInput = (v: number) => fmtNumber(v, 0) + "억원";
 
   return (
-    <div className="detail-body">
+    <div className="detail-body merger-model">
       <div className="merger-rank-box">
         <div>
-          <div style={{ fontSize: 12, color: SW_INK_SOFT }}>가상 합병 대상 ({rows.map((r) => r.finance_nm).join(" + ")})</div>
-          <div style={{ fontSize: 13, marginTop: 4 }}>합산 시 전국 자산 순위</div>
+          <div style={{ fontSize: 12, color: SW_INK_SOFT }}>합병 대상 ({rows.map((r) => r.finance_nm).join(" + ")})</div>
+          <div style={{ fontSize: 13, marginTop: 4 }}>단순 합산 기준 전국 자산 규모 순위</div>
         </div>
         <strong>전국 {mergedRank}위 / {allRows.length}개</strong>
       </div>
-      <div className="detail-kpis">
-        <KPI label="합산 자산" value={fmtKrw(sumAssets)} />
-        <KPI label="합산 부채" value={fmtKrw(sumLiab)} />
-        <KPI label="합산 자본" value={fmtKrw(sumEq)} />
-        <KPI label="가중 부채비율" value={fmtPercent(mergedDebtRatio)} />
-        <KPI label="합산 순이익" value={fmtKrw(sumNi)} negative={sumNi < 0} />
-        <KPI label="합산 ROA" value={fmtPercent(mergedRoa, 2)} />
-        <KPI label="합산 ROE" value={fmtPercent(mergedRoe, 2)} />
-      </div>
+
+      <section className="merger-model-section">
+        <div className="merger-section-title"><div><strong>01. 합병 후 재무상태표</strong><span>기존 재무 데이터 기준 · 단순 합산 후 실사 조정</span></div></div>
+        <div className="detail-kpis">
+          <KPI label="합산 자산" value={fmtKrw(sumAssets)} />
+          <KPI label="합산 부채" value={fmtKrw(sumLiab)} />
+          <KPI label="합산 자본" value={fmtKrw(sumEq)} />
+          <KPI label="당기순이익" value={fmtKrw(sumNi)} negative={sumNi < 0} />
+          <KPI label="합산 ROA" value={fmtPercent(mergedRoa, 2)} />
+          <KPI label="합산 ROE" value={fmtPercent(mergedRoe, 2)} />
+        </div>
+        <div className="merger-balance-table">
+          <div><span>자산총계</span><strong>{fmtKrw(sumAssets)}</strong><small>각 조합 자산 합계</small></div>
+          <div><span>부채총계</span><strong>{fmtKrw(sumLiab)}</strong><small>예수금·차입금·기타부채 등 승계</small></div>
+          <div><span>자본총계</span><strong>{fmtKrw(sumEq)}</strong><small>출자금·잉여금 등 합산 기준</small></div>
+          <div><span>부채비율</span><strong>{fmtPercent(mergedDebtRatio)}</strong><small>합산 부채 ÷ 합산 자본</small></div>
+        </div>
+        <p className="merger-footnote">합병 직후 단순 합산값은 회계상 최종 확정 재무제표가 아닙니다. 상호 계정·내부거래 제거, 자산건전성 재분류, 추가 충당금, 미수수익·미지급비용, 우발채무 및 세무 검토 후 조정해야 합니다.</p>
+      </section>
+
+      <section className="merger-model-section">
+        <div className="merger-section-title"><div><strong>02. 과거 실적 연결</strong><span>선택한 각 농협의 과거 재무 관측치를 불러와 합산</span></div><span className="merger-data-state">{historyLoading ? "과거 데이터 조회 중" : historicalSeries.length ? "과거 데이터 연결" : "과거 데이터 미확보"}</span></div>
+        {historicalSeries.length ? (
+          <>
+            <div className="merger-history-chart">
+              {historicalSeries.map((point) => {
+                const max = Math.max(...historicalSeries.map((x)=>Math.abs(x.netIncome)), 1);
+                const width = Math.max(3, Math.abs(point.netIncome) / max * 100);
+                return <div className="merger-history-row" key={point.year}><span>{point.year}</span><div className="merger-history-track"><i style={{width: width + "%", background: point.netIncome < 0 ? "#d96b63" : "linear-gradient(90deg,#08794f,#287fa5)"}} /></div><strong className={point.netIncome < 0 ? "negative" : ""}>{fmtKrw(point.netIncome)}</strong></div>;
+              })}
+            </div>
+            <p className="merger-footnote">양 조합(또는 선택 조합) 모두에서 연도별 결산 관측치가 확인되는 연도만 표시합니다. 연말(12월) 값을 우선 사용하고, 없으면 해당 연도 최신 관측치를 사용합니다. 관측치가 누락되면 추세 계산에서 제외됩니다.</p>
+          </>
+        ) : <div className="merger-empty-state">{historyLoading ? "각 조합의 재무 이력을 불러오고 있습니다." : "선택한 조합들의 공통 연도별 당기순이익 이력이 없어 현재 실적을 기준으로 전망합니다."}</div>}
+      </section>
+
+      <section className="merger-model-section">
+        <div className="merger-section-title"><div><strong>03. 통합 시너지 및 실사 조정</strong><span>아래 가정을 바꾸면 포워드 실적과 가치가 즉시 재계산됩니다.</span></div></div>
+        <div className="merger-assumption-grid">
+          <label><span>연간 정상화 순이익 개선액</span><div><input type="number" min="0" step="1" value={synergyEok} onChange={(e)=>setSynergyEok(Math.max(0,Number(e.target.value)||0))}/><b>억원</b></div><small>중복 인력·점포·전산·조달비용 절감 등 순효과 가정</small></label>
+          <label><span>일회성 통합 비용</span><div><input type="number" min="0" step="1" value={integrationEok} onChange={(e)=>setIntegrationEok(Math.max(0,Number(e.target.value)||0))}/><b>억원</b></div><small>전산 전환·조직 통합·점포 조정 등 1년 차 비용</small></label>
+          <label><span>실사 후 자본 조정률</span><div><input type="number" min="0" max="30" step="0.5" value={impairmentPct} onChange={(e)=>setImpairmentPct(Math.min(30,Math.max(0,Number(e.target.value)||0)))}/><b>%</b></div><small>추가 대손충당금·자산손상 등 자본 대비 가정</small></label>
+        </div>
+        <div className="merger-adjustment-result">
+          <div><span>실사 조정액</span><strong>{fmtKrw(writeDown)}</strong></div>
+          <div><span>조정 후 자산</span><strong>{fmtKrw(proFormaAssets)}</strong></div>
+          <div><span>조정 후 자본</span><strong>{fmtKrw(proFormaEquity)}</strong></div>
+          <div><span>조정 후 부채비율</span><strong>{fmtPercent(proFormaEquity > 0 ? sumLiab / proFormaEquity * 100 : null)}</strong></div>
+        </div>
+      </section>
+
+      <section className="merger-model-section">
+        <div className="merger-section-title"><div><strong>04. 3개년 포워드 실적</strong><span>과거 성장률을 제한적으로 반영하고 시너지 실현률을 단계 적용</span></div><span className="merger-data-state">성장률 {fmtPercent(historicalGrowth * 100, 1)}</span></div>
+        <div className="merger-forecast-table-wrap">
+          <table className="merger-forecast-table"><thead><tr><th>구분</th><th>1년 차</th><th>2년 차</th><th>3년 차</th></tr></thead><tbody>
+            <tr><td>기존 사업 추정 순이익</td>{forecasts.map((x)=><td key={x.year}>{fmtKrw(x.base)}</td>)}</tr>
+            <tr><td>시너지 반영액</td>{forecasts.map((x)=><td key={x.year}>{fmtKrw(x.synergy)}</td>)}</tr>
+            <tr><td>일회성 통합 비용</td>{forecasts.map((x)=><td key={x.year}>{x.integration ? "-" + fmtKrw(x.integration) : "—"}</td>)}</tr>
+            <tr className="total"><td>포워드 당기순이익</td>{forecasts.map((x)=><td key={x.year} className={x.netIncome < 0 ? "negative" : ""}>{fmtKrw(x.netIncome)}</td>)}</tr>
+          </tbody></table>
+        </div>
+        <p className="merger-footnote">역사적 CAGR은 양 끝 연도 순이익이 모두 양수일 때만 사용하며 -10~+15%로 제한합니다. 그 외에는 성장률 0%를 적용합니다. 시너지 실현률은 1년 차 50%, 2년 차 80%, 3년 차 100%로 가정합니다.</p>
+      </section>
+
+      <section className="merger-model-section">
+        <div className="merger-section-title"><div><strong>05. 포워드 밸류에이션</strong><span>비상장 협동조합의 시장가격이 아닌 지속가능 잉여 창출력의 참고가치</span></div></div>
+        <div className="merger-valuation-grid">
+          {valuation.map((v) => <div className="merger-valuation-card" key={v.name}><span>{v.name} 시나리오</span><strong>{v.value == null ? "산출 불가" : fmtKrw(v.value)}</strong><small>자본비용 {fmtPercent(v.ke*100,1)} · 영구성장률 {fmtPercent(v.g*100,1)}</small></div>)}
+        </div>
+        <div className="merger-adjustment-result">
+          <div><span>기준 시나리오 참고가치</span><strong>{valuation[1].value == null ? "산출 불가" : fmtKrw(valuation[1].value)}</strong></div>
+          <div><span>조정 후 자본</span><strong>{fmtKrw(proFormaEquity)}</strong></div>
+          <div><span>참고 P/B</span><strong>{valuation[1].value == null || proFormaEquity <= 0 ? "—" : (valuation[1].value/proFormaEquity).toFixed(2)+"배"}</strong></div>
+          <div><span>3년 차 순이익</span><strong>{fmtKrw(forwardNi)}</strong></div>
+        </div>
+        <p className="merger-footnote">참고가치는 3년 차 순이익을 기준으로 Gordon 성장모형(순이익 × (1+g) ÷ (자본비용−g))을 단순 적용한 경제적 가치 프록시입니다. 지역농협은 상장주식이 아니므로 실제 거래가격·주주가치·공정가치로 해석하면 안 됩니다. 조합원 출자금, 적립금의 법적 성격과 배당 제한, 정책지원 및 자본규제를 별도 반영하지 않은 참고 분석입니다.</p>
+      </section>
+
+      <section className="merger-model-section">
+        <div className="merger-section-title"><div><strong>06. 법률·실사 체크리스트</strong><span>실제 합병 추진 시 반드시 확인할 사항</span></div></div>
+        <div className="merger-legal-grid">
+          <div><b>합병계약·총회</b><span>농협법 제75조·제35조에 따라 합병계약서 작성 및 각 조합 총회 의결</span></div>
+          <div><b>채권자 보호</b><span>제80조가 제72·73조를 준용하므로 1개월 이상 이의제출 공고 및 알고 있는 채권자에 대한 개별 최고, 이의 채권 변제 또는 상당한 담보 제공</span></div>
+          <div><b>인가·등기</b><span>농림축산식품부장관 인가 후 제95조에 따라 2주 이내 변경·해산 또는 설립등기</span></div>
+          <div><b>포괄 승계</b><span>제79조에 따라 소멸 조합의 자산·부채·계약상 권리·의무 승계. 예금·대출 원장 및 담보·보증·소송·근로관계 확인</span></div>
+          <div><b>자산 실사</b><span>대출채권 등급 재분류, 추가 충당금, 담보가치, 연체·고정이하여신, 우발채무 및 소송 검토</span></div>
+          <div><b>사업·조직 통합</b><span>점포·인력·전산·브랜드·조합원 출자·정관·사업구역·중앙회 및 상호금융 관련 신고·승인 검토</span></div>
+        </div>
+        <p className="merger-footnote">부실조합 구조개선 절차가 적용되는 경우에는 「농협구조개선법」상 별도 자금지원·실사·손실분담 원칙이 적용될 수 있습니다. 본 화면은 법률 검토를 대체하지 않으며 실제 인가·회계처리 전에는 최신 정관, 감독규정 및 농협회계규정 확인이 필요합니다.</p>
+      </section>
     </div>
   );
 }
