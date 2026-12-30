@@ -575,7 +575,7 @@ export default function App() {
         {tab === "overview" && (
           <section className="hero-title-row hero-banner fade-up">
             <div className="hero-copy">
-              <span className="eyebrow">NH INSIGHT · LOCAL FINANCE, CONNECTED</span>
+              <span className="eyebrow">NH INSIGHT · FINANCIAL INTELLIGENCE</span>
               <h1>지역농협의 오늘과 내일을 데이터로 읽다</h1>
               <p className="hero-sub">전국 1,190개 지역농협의 재무 현황과 지역별 흐름을 한눈에 확인하세요.</p>
               <div className="hero-actions">
@@ -1181,7 +1181,7 @@ export default function App() {
             )}
 
             <footer className="dash-footer">
-              <span>지역농협 재무공시 데이터</span>
+              <span>NH INSIGHT · 지역농협 금융정보</span>
               <span>{cachedAt ? `캐시 갱신 ${new Date(cachedAt).toLocaleTimeString("ko-KR")}` : ""}</span>
             </footer>
           </>
