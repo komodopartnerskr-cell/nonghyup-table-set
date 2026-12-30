@@ -1664,3 +1664,59 @@ body,html,#root,.app,.container,main { background-color:#fff!important; }
 .rank-item:hover { background:#f5faf7!important; }
 .insight-table tbody tr:hover { background:#f4f9f6!important; }
 .merger-add-panel { border-color:#e1ebe5!important; }
+
+
+/* Analytics selector: compact, clear cascading filters */
+.analytics-toolbar-enhanced {
+  background:#fff!important;
+  border:1px solid #e2ebe5!important;
+  box-shadow:0 5px 18px rgba(20,75,54,.035);
+  gap:12px;
+}
+.analytics-select-row {
+  grid-template-columns:minmax(125px,.72fr) minmax(170px,1fr) minmax(280px,1.65fr);
+  align-items:end;
+  gap:12px;
+}
+.analytics-select-field {
+  flex-direction:column!important;
+  align-items:stretch;
+  gap:7px!important;
+  color:#526b60;
+  font-size:11px;
+  letter-spacing:-.01em;
+}
+.analytics-select-field select {
+  appearance:none;
+  height:44px;
+  padding:0 34px 0 13px;
+  border:1px solid #dce8e0;
+  border-radius:10px;
+  background-color:#fff;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23087f5b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:right 12px center;
+  color:#183c31;
+  font-size:13px;
+  font-weight:650;
+  cursor:pointer;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+.analytics-select-field select:hover { border-color:#9bcab0; }
+.analytics-select-field select:focus {
+  border-color:#0b947b;
+  box-shadow:0 0 0 3px rgba(11,148,123,.11);
+}
+.analytics-selected-chip {
+  background:linear-gradient(100deg,#eaf7ef 0%,#edf6fb 100%)!important;
+  border:1px solid #cfe5d8!important;
+}
+.analytics-selected-chip .selected-pulse {
+  flex:0 0 auto;
+  width:11px;height:11px;
+  background:#f0ad00;
+  box-shadow:0 0 0 4px rgba(240,173,0,.18),0 0 12px rgba(240,173,0,.6);
+}
+@media(max-width:760px) {
+  .analytics-select-row { grid-template-columns:1fr!important; }
+}
