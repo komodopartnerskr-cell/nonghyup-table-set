@@ -4,7 +4,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const kind = url.searchParams.get("kind") || "institutions";
   const region = url.searchParams.get("region");
   const q = url.searchParams.get("q") || "";
-  const limit = Math.min(Number(url.searchParams.get("limit") || 500), 2000);
+  const limit = Math.min(Number(url.searchParams.get("limit") || 500), 10000);
   try {
     if (kind === "institutions") {
       const result = await env.DB.prepare(
@@ -19,12 +19,13 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     if (kind === "regionalIndicators") {
       const year = Number(url.searchParams.get("year") || 0);
       const source = url.searchParams.get("source") || "";
+      const metricKey = url.searchParams.get("metricKey") || "";
       const result = await env.DB.prepare(
         `SELECT source,year,adm_cd,adm_nm,metric_key,metric_value,unit,fetched_at
          FROM regional_context_observations
-         WHERE (? = 0 OR year = ?) AND (? = '' OR source = ?)
+         WHERE (? = 0 OR year = ?) AND (? = '' OR source = ?) AND (? = '' OR metric_key = ?)
          ORDER BY year DESC,adm_cd,metric_key LIMIT ?`
-      ).bind(year,year,source,source,limit).all();
+      ).bind(year,year,source,source,metricKey,metricKey,limit).all();
       return Response.json({data:result.results,count:result.results.length},{headers:{"Cache-Control":"no-store"}});
     }
     if (kind === "observations") {
