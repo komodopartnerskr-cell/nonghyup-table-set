@@ -3586,3 +3586,114 @@ button:not(.nav-tab):active { transform: translateY(1px) !important; }
   .container { padding-left: 10px !important; padding-right: 10px !important; }
   .panel { padding: 12px !important; }
 }
+
+
+/* Merger legal, balance-sheet and forward valuation workspace */
+.merger-model { gap: 18px !important; }
+.merger-model-section {
+  padding: 18px;
+  border: 1px solid #e6eee9;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 14px rgba(22,49,37,.035);
+}
+.merger-section-title {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin-bottom:15px;padding-bottom:12px;border-bottom:1px solid #edf2ef;
+}
+.merger-section-title > div {display:flex;flex-direction:column;gap:3px}
+.merger-section-title strong {font-size:14px;color:#20392e;letter-spacing:-.03em}
+.merger-section-title span {font-size:11px;color:#84928a}
+.merger-data-state {
+  padding:5px 9px;border-radius:999px;background:#f0f7f3;color:#08794f!important;
+  font-size:10px!important;font-weight:700;white-space:nowrap;
+}
+.merger-balance-table {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:12px;
+}
+.merger-balance-table > div,.merger-adjustment-result > div {
+  min-width:0;padding:12px;border-radius:10px;background:#f7faf8;border:1px solid #edf2ef;
+  display:flex;flex-direction:column;gap:4px;
+}
+.merger-balance-table span,.merger-adjustment-result span {font-size:10px;color:#84928a}
+.merger-balance-table strong,.merger-adjustment-result strong {
+  font-size:14px;color:#20392e;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+.merger-balance-table small {font-size:9px;color:#9aa69f;line-height:1.4}
+.merger-footnote {
+  margin:12px 0 0;padding:10px 12px;border-radius:9px;background:#f8faf9;
+  color:#78867e;font-size:10px;line-height:1.65;
+}
+.merger-history-chart {display:flex;flex-direction:column;gap:10px}
+.merger-history-row {
+  display:grid;grid-template-columns:44px minmax(60px,1fr) minmax(95px,auto);
+  align-items:center;gap:10px;font-size:11px;
+}
+.merger-history-row > span {color:#7b8982;font-weight:650}
+.merger-history-row > strong {text-align:right;color:#33483d;font-size:11px;font-variant-numeric:tabular-nums}
+.merger-history-row > strong.negative {color:#d96b63}
+.merger-history-track {height:8px;border-radius:999px;background:#eef3f0;overflow:hidden}
+.merger-history-track i {display:block;height:100%;border-radius:999px}
+.merger-empty-state {
+  padding:18px;border:1px dashed #dce8e1;border-radius:10px;background:#fafcfb;
+  text-align:center;color:#84928a;font-size:11px;
+}
+.merger-assumption-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.merger-assumption-grid label {
+  display:flex;flex-direction:column;gap:7px;min-width:0;padding:13px;
+  border:1px solid #e8efeb;border-radius:11px;background:#fbfdfc;
+}
+.merger-assumption-grid label > span {font-size:11px;color:#4f6258;font-weight:700}
+.merger-assumption-grid label > div {
+  display:flex;align-items:center;gap:7px;padding:0 9px;
+  border:1px solid #e3ebe6;border-radius:8px;background:#fff;
+}
+.merger-assumption-grid input {
+  width:100%;min-width:0;height:36px;min-height:36px;padding:0;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  font-size:16px!important;font-weight:750;color:#1c4936!important;
+  font-variant-numeric:tabular-nums;
+}
+.merger-assumption-grid label b {font-size:11px;color:#7d8b83;white-space:nowrap}
+.merger-assumption-grid label small {font-size:9px;line-height:1.5;color:#929e97}
+.merger-adjustment-result {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px;
+}
+.merger-forecast-table-wrap {width:100%;overflow-x:auto}
+.merger-forecast-table {width:100%;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums}
+.merger-forecast-table th,.merger-forecast-table td {
+  padding:11px 10px;border-bottom:1px solid #edf2ef;text-align:right;white-space:nowrap;
+}
+.merger-forecast-table th {background:#f7faf8;color:#718078;font-size:10px;font-weight:700}
+.merger-forecast-table th:first-child,.merger-forecast-table td:first-child {text-align:left}
+.merger-forecast-table td:first-child {color:#64746b}
+.merger-forecast-table td {color:#35483e}
+.merger-forecast-table tr.total td {background:#f1f7f3;color:#08794f;font-weight:800}
+.merger-forecast-table td.negative {color:#d96b63}
+.merger-valuation-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.merger-valuation-card {
+  display:flex;flex-direction:column;gap:7px;padding:15px;border:1px solid #e5eee8;
+  border-radius:12px;background:linear-gradient(145deg,#fbfdfc,#f3f8f5);
+}
+.merger-valuation-card > span {font-size:10px;color:#718078;font-weight:700}
+.merger-valuation-card > strong {font-size:19px;color:#08794f;letter-spacing:-.04em;overflow-wrap:anywhere}
+.merger-valuation-card > small {font-size:9px;color:#8b9891}
+.merger-legal-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.merger-legal-grid > div {
+  display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid #e9efeb;
+  border-radius:10px;background:#fbfdfc;
+}
+.merger-legal-grid b {font-size:11px;color:#24533d}
+.merger-legal-grid span {font-size:10px;color:#748279;line-height:1.6}
+@media(max-width:760px) {
+  .merger-model-section {padding:13px;border-radius:12px}
+  .merger-section-title {align-items:flex-start}
+  .merger-balance-table {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .merger-assumption-grid {grid-template-columns:1fr}
+  .merger-adjustment-result {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .merger-valuation-grid {grid-template-columns:1fr}
+  .merger-valuation-card {padding:12px}
+  .merger-legal-grid {grid-template-columns:1fr}
+  .merger-history-row {grid-template-columns:38px minmax(40px,1fr) minmax(82px,auto);gap:7px}
+  .merger-history-row > strong {font-size:10px}
+}
