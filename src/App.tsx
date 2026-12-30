@@ -540,6 +540,8 @@ export default function App() {
     <div className="app">
       <header className="top-bar">
         <div className="top-bar-inner">
+          <div className="sidebar-brand"><div className="sidebar-brand-mark">CI</div><div className="sidebar-brand-copy"><strong>COOP INSIGHT</strong><span>LOCAL FINANCE INTELLIGENCE</span></div></div>
+          <div className="sidebar-section-label">WORKSPACE</div>
           <nav className="nav-tabs" role="tablist">
             <button className={`nav-tab ${tab === "overview" ? "active" : ""}`} onClick={() => setTab("overview")}>전국 현황</button>
             <button className={`nav-tab ${tab === "analytics" ? "active" : ""}`} onClick={() => setTab("analytics")}>재무 분석</button>
@@ -583,6 +585,16 @@ export default function App() {
                 <SparkKpiCard label="총 자산" value={fmtKrw(summary.assets)} sub={`부채 ${fmtKrw(summary.liab)}`} bars={sparkData.assets} onClick={() => setKpiModal("assets")} />
                 <SparkKpiCard label="평균 부채비율" value={fmtPercent(summary.liabilityRatio)} sub="부채 ÷ 자본" bars={sparkData.liabRatio} onClick={() => setKpiModal("liabRatio")} />
                 <SparkKpiCard label="당기순이익 합계" value={fmtKrw(summary.netIncome)} sub={summary.avgRoa != null ? `평균 ROA ${fmtPercent(summary.avgRoa, 2)}` : "최신 기준"} negative={summary.netIncome < 0} bars={sparkData.netIncome} onClick={() => setKpiModal("netIncome")} />
+              </section>
+            )}
+
+            {tab === "overview" && summary && (
+              <section className="executive-signals">
+                <div className="executive-signal-intro"><span className="signal-overline">NATIONAL MONITOR</span><strong>전국 경영 신호</strong><span>최신 수집 데이터 기준 주요 지표</span></div>
+                <div className="executive-signal"><span className="signal-label">평균 NPL</span><strong>{fmtPercent(summary.avgNpl, 2)}</strong><span className="signal-note">고정이하여신 비율</span></div>
+                <div className="executive-signal"><span className="signal-label">당기순손실 조합</span><strong>{fmtNumber(summary.lossCount)}<small>개</small></strong><span className="signal-note">전체 {fmtNumber(summary.count)}개 중</span></div>
+                <div className="executive-signal"><span className="signal-label">리스크 관찰 대상</span><strong>{fmtNumber(riskRows.length)}<small>개</small></strong><span className="signal-note">복수 위험 신호 포함</span></div>
+                <button className="signal-action" onClick={()=>setTab("risk")}>리스크 분석 <span>↗</span></button>
               </section>
             )}
 
