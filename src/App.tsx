@@ -552,7 +552,7 @@ export default function App() {
           </nav>
           <div className="top-actions">
             {region !== "ALL" && <button className="chip-reset" onClick={() => setRegion("ALL")}>{region} ✕</button>}
-            <button className="chip-reset" onClick={() => loadDashboard(true)}>새로고침</button>
+            
           </div>
         </div>
       </header>
