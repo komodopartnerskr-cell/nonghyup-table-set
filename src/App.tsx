@@ -1616,7 +1616,6 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
 
   const sortedAssets = [...allRows].sort((a, b) => (valueOf(b, "SQ003:A") ?? 0) - (valueOf(a, "SQ003:A") ?? 0));
   const mergedRank = sortedAssets.filter((r) => (valueOf(r, "SQ003:A") ?? 0) > sumAssets).length + 1;
-  const formatEokInput = (v: number) => fmtNumber(v, 0) + "억원";
 
   return (
     <div className="detail-body merger-model">
