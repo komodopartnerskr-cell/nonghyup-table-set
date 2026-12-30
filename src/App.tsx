@@ -300,6 +300,8 @@ export default function App() {
         eqEok: Math.max(toEok(eq), 1),
         niEok: toEok(ni),
         netIncome: valueOf(r, "SQ005:A"),
+        liabilities: valueOf(r, "SQ004:A4"),
+        equity: valueOf(r, "SQ004:AA"),
         roa,
         roe: valueOf(r, "SQ008:D"),
         npl,
@@ -986,6 +988,24 @@ export default function App() {
                     })()}
                   </div>
                 </section>
+                <section className="panel">
+                  <div className="panel-head"><div><h2>전국 재무상태표 비교</h2><p>자산·부채·자본 규모 기준 상위 60개 조합 · 단위 원</p></div><span className="method-tag">재무상태표</span></div>
+                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>조합</th><th>권역</th><th>자산총계</th><th>부채총계</th><th>자본총계</th><th>부채/자본</th></tr></thead><tbody>
+                    {[...analyticsPoints].sort((a,b)=>b.assetsEok-a.assetsEok).slice(0,60).map(p=><tr key={p.cd} onClick={()=>openDetail(p.cd)}><td><strong>{p.name}</strong></td><td>{p.region}</td><td>{fmtKrw(p.assetsEok*100_000_000)}</td><td>{fmtKrw(p.liabilities)}</td><td>{fmtKrw(p.equity)}</td><td>{p.equity&&p.liabilities!=null?fmtPercent(p.liabilities/p.equity*100,1):"—"}</td></tr>)}
+                  </tbody></table></div>
+                </section>
+                <section className="panel">
+                  <div className="panel-head"><div><h2>수익성·경영효율 비교</h2><p>ROA·ROE·순이익·예대율·NPL을 함께 비교합니다.</p></div><span className="method-tag">수익성</span></div>
+                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>조합</th><th>ROA</th><th>ROE</th><th>당기순이익</th><th>예대율</th><th>NPL</th></tr></thead><tbody>
+                    {[...analyticsPoints].sort((a,b)=>(b.roa??-Infinity)-(a.roa??-Infinity)).slice(0,60).map(p=><tr key={p.cd} onClick={()=>openDetail(p.cd)}><td><strong>{p.name}</strong></td><td>{fmtPercent(p.roa,2)}</td><td>{fmtPercent(p.roe,2)}</td><td>{fmtKrw(p.netIncome)}</td><td>{fmtPercent(p.ldr,1)}</td><td>{fmtPercent(p.npl,2)}</td></tr>)}
+                  </tbody></table></div>
+                </section>
+                <section className="panel">
+                  <div className="panel-head"><div><h2>지역별 재무 포지션</h2><p>권역별 자산규모와 순이익, 자본완충력 비교</p></div></div>
+                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>권역</th><th>조합 수</th><th>자산 합계</th><th>순이익 합계</th><th>부채/자본</th></tr></thead><tbody>
+                    {regionStats.map(x=><tr key={x.name}><td><strong>{x.name}</strong></td><td>{fmtNumber(x.count)}개</td><td>{fmtKrw(x.assets)}</td><td>{fmtKrw(x.netIncome)}</td><td>{x.eq>0?fmtPercent(x.liab/x.eq*100,1):"—"}</td></tr>)}
+                  </tbody></table></div>
+                </section>
               </div>
             )}
 
@@ -1048,9 +1068,24 @@ export default function App() {
                     </div>
                   </div>
                 </section>
+                <section className="panel">
+                  <div className="panel-head"><div><h2>건전성 종합 모니터링</h2><p>NPL·예대율·수익성·손익을 한 행에서 비교합니다. 미공시 값은 공란으로 둡니다.</p></div><span className="method-tag">위험 신호 우선 정렬</span></div>
+                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>조합</th><th>권역</th><th>NPL</th><th>예대율</th><th>ROA</th><th>당기순이익</th><th>경보</th></tr></thead><tbody>
+                    {[...analyticsPoints].sort((a,b)=>(b.npl??-1)-(a.npl??-1)).slice(0,60).map((p)=><tr key={p.cd} onClick={()=>openDetail(p.cd)}><td><strong>{p.name}</strong></td><td>{p.region}</td><td>{fmtPercent(p.npl,2)}</td><td>{fmtPercent(p.ldr,1)}</td><td>{fmtPercent(p.roa,2)}</td><td>{fmtKrw(p.netIncome)}</td><td>{riskRows.find((r)=>r.cd===p.cd)?.level ?? (p.npl==null?"자료없음":"기준 내")}</td></tr>)}
+                  </tbody></table></div>
+                </section>
+                <section className="panel">
+                  <div className="panel-head"><div><h2>위험 신호별 분포</h2><p>지표별 기준 초과 조합 수 · 복수 신호 중복 집계</p></div></div>
+                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>위험 지표</th><th>선별 기준</th><th>해당 조합</th><th>해석</th></tr></thead><tbody>
+                    <tr><td><strong>고정이하여신</strong></td><td>NPL ≥ 5%</td><td>{fmtNumber(analyticsPoints.filter(p=>p.npl!=null&&p.npl>=5).length)}개</td><td>여신 자산건전성 집중 점검</td></tr>
+                    <tr><td><strong>고정이하여신</strong></td><td>3% ≤ NPL &lt; 5%</td><td>{fmtNumber(analyticsPoints.filter(p=>p.npl!=null&&p.npl>=3&&p.npl<5).length)}개</td><td>연체 전이 및 충당금 확인</td></tr>
+                    <tr><td><strong>유동성 프록시</strong></td><td>예대율 ≥ 100%</td><td>{fmtNumber(analyticsPoints.filter(p=>p.ldr!=null&&p.ldr>=100).length)}개</td><td>예수금 대비 대출 운용 부담 확인</td></tr>
+                    <tr><td><strong>수익성</strong></td><td>ROA &lt; 0%</td><td>{fmtNumber(analyticsPoints.filter(p=>p.roa!=null&&p.roa<0).length)}개</td><td>자산 수익창출력 악화</td></tr>
+                    <tr><td><strong>손익</strong></td><td>당기순손실</td><td>{fmtNumber(analyticsPoints.filter(p=>p.netIncome!=null&&p.netIncome<0).length)}개</td><td>일회성·구조적 적자 구분 필요</td></tr>
+                  </tbody></table></div>
+                </section>
               </div>
             )}
-
 
             {tab === "benchmark" && (
               <div className="bento-stack fade-up">
