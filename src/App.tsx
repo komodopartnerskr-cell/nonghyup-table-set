@@ -328,27 +328,20 @@ export default function App() {
     return analyticsPoints.filter((p) => [p.name,p.city,p.region,p.cd].some((v)=>String(v ?? "").toLocaleLowerCase().replace(/\\s+/g,"").includes(query))).slice(0,30);
   }, [analyticsPoints, scatterAppliedQuery]);
 
+  // 권역·시군·농협 선택은 검색/강조용이며, 개별 농협 선택으로 산점도 모집단을 바꾸지 않는다.
   const filteredAnalytics = useMemo(() => {
-    let rows = analyticsInstitutions;
+    let rows = analyticsPoints;
     if (scatterMode === "RISK") rows = rows.filter((p) => (p.roa ?? 0) < 0 || (p.npl ?? 0) >= 3 || (p.ldr ?? 0) >= 100 || (p.netIncome ?? 0) < 0);
     else if (scatterMode === "PROFIT") rows = rows.filter((p) => (p.roa ?? 0) >= 0.5);
     else if (scatterMode === "MEGA") rows = rows.filter((p) => p.assetsEok >= 10_000);
-    const selected = analyticsInstitutions.find((p)=>p.cd===analyticsInstitutionCd);
-    if (selected && !rows.some((p)=>p.cd===selected.cd)) rows = [selected,...rows];
     return rows;
-  }, [analyticsInstitutions, scatterMode, analyticsInstitutionCd]);
+  }, [analyticsPoints, scatterMode]);
 
   const scatterKeyword = scatterAppliedQuery.toLocaleLowerCase().replace(/\\s+/g,"");
   const isScatterMatch = (p: typeof analyticsPoints[number]) => Boolean(scatterKeyword) && [p.name,p.city,p.region,p.cd].some((v)=>String(v ?? "").toLocaleLowerCase().replace(/\\s+/g,"").includes(scatterKeyword));
-  const prioritizeSelected = (rows: typeof analyticsPoints) => {
-    const selected = rows.find((p)=>p.cd===analyticsInstitutionCd);
-    const rest = rows.filter((p)=>p.cd!==analyticsInstitutionCd).slice(0, selected ? scatterLimit-1 : scatterLimit);
-    return selected ? [selected,...rest] : rest;
-  };
-
-  const dupontScatter = useMemo(() => prioritizeSelected(filteredAnalytics.filter((p) => p.mult != null && p.mult > 0 && p.mult < 35 && p.roa != null && p.roa > -10 && p.roa < 10)), [filteredAnalytics, scatterLimit, analyticsInstitutionCd]);
-  const sizeProfitScatter = useMemo(() => prioritizeSelected(filteredAnalytics.filter((p) => p.assetsEok >= 100 && p.roa != null && p.roa > -10 && p.roa < 10)), [filteredAnalytics, scatterLimit, analyticsInstitutionCd]);
-  const riskMatrixScatter = useMemo(() => prioritizeSelected(filteredAnalytics.filter((p) => p.ldr != null && p.ldr > 0 && p.ldr < 250 && p.npl != null && p.npl >= 0 && p.npl < 25)), [filteredAnalytics, scatterLimit, analyticsInstitutionCd]);
+  const dupontScatter = useMemo(() => filteredAnalytics.filter((p) => p.mult != null && p.mult > 0 && p.mult < 35 && p.roa != null && p.roa > -10 && p.roa < 10).slice(0, scatterLimit), [filteredAnalytics, scatterLimit]);
+  const sizeProfitScatter = useMemo(() => filteredAnalytics.filter((p) => p.assetsEok >= 100 && p.roa != null && p.roa > -10 && p.roa < 10).slice(0, scatterLimit), [filteredAnalytics, scatterLimit]);
+  const riskMatrixScatter = useMemo(() => filteredAnalytics.filter((p) => p.ldr != null && p.ldr > 0 && p.ldr < 250 && p.npl != null && p.npl >= 0 && p.npl < 25).slice(0, scatterLimit), [filteredAnalytics, scatterLimit]);
 
   const regionStats = useMemo(() => {
     if (!data) return [];
@@ -758,14 +751,14 @@ export default function App() {
                       <option value="ALL">전체 시·군</option>{analyticsCities.map((city)=><option key={city} value={city}>{city}</option>)}
                     </select></label>
                     <label className="analytics-select-field institution-select-field"><span>농협 선택</span><select value={analyticsInstitutionCd} onChange={(e)=>setAnalyticsInstitutionCd(e.target.value)}>
-                      <option value="">농협을 선택하세요</option>{analyticsInstitutions.map((p)=><option key={p.cd} value={p.cd}>{p.name} · {p.city || "지역 미상"}</option>)}
+                      <option value="">농협을 선택하세요</option>{analyticsInstitutions.map((p)=><option key={p.cd} value={p.cd}>{p.name}{p.city.trim() ? ` · ${p.city.trim()}` : ""}</option>)}
                     </select></label>
                   </div>
                   <div className="analytics-search-wrap">
                     <input key={analyticsInstitutionCd || "analytics-search"} className="analytics-search" type="search" placeholder="농협명·시군명·권역·코드 검색 (예: 부천)" defaultValue="" onChange={(e)=>{const value=e.target.value;if(scatterSearchTimer.current!==null)window.clearTimeout(scatterSearchTimer.current);scatterSearchTimer.current=window.setTimeout(()=>setScatterAppliedQuery(value.trim()),220);setAnalyticsInstitutionCd("");}} />
                     {scatterAppliedQuery && <div className="analytics-search-results">
                       <div className="analytics-search-count">{matchedAnalyticsInstitutions.length ? matchedAnalyticsInstitutions.length+"개 검색 결과 · 선택하면 차트에서 강조" : "검색 결과가 없습니다. 권역·시군 선택을 확인해 주세요."}</div>
-                      {matchedAnalyticsInstitutions.slice(0,8).map((p)=><button type="button" key={p.cd} onClick={()=>{setAnalyticsRegion(VALID_REGIONS.includes(p.region) ? p.region : "ALL");setAnalyticsCity(p.city || "ALL");setAnalyticsInstitutionCd(p.cd);setScatterAppliedQuery("");}}><strong>{p.name}</strong><span>{p.region} · {p.city || "시·군 미상"}</span></button>)}
+                      {matchedAnalyticsInstitutions.slice(0,8).map((p)=><button type="button" key={p.cd} onClick={()=>{setAnalyticsInstitutionCd(p.cd);setScatterAppliedQuery("");}}><strong>{p.name}</strong><span>{p.region} · {p.city || "시·군 미상"}</span></button>)}
                     </div>}
                   </div>
                   {analyticsInstitutionCd && selectedAnalyticsInstitution && <div className="analytics-selected-chip"><span className="selected-pulse"/>선택됨 <strong>{selectedAnalyticsInstitution.name}</strong><span>{selectedAnalyticsInstitution.region} · {selectedAnalyticsInstitution.city}</span><button type="button" onClick={()=>setAnalyticsInstitutionCd("")}>선택 해제</button></div>}
@@ -826,19 +819,22 @@ export default function App() {
                           <Scatter data={dupontScatter} onClick={(node: any) => node?.cd && openDetail(node.cd)}>
                             {dupontScatter.map((p, i) => {
                               const matched = isScatterMatch(p);
-                              const highlighted = Boolean(analyticsInstitutionCd) ? p.cd === analyticsInstitutionCd : Boolean(scatterKeyword) && matched;
+                              const highlighted = Boolean(scatterKeyword) && matched;
                               return (
                                 <Cell
                                   key={i}
                                   fill={(p.roa ?? 0) < 0 ? SW_TERRA_DEEP : SW_SAGE_DEEP}
-                                  fillOpacity={highlighted ? 1 : scatterKeyword && !matched ? 0.12 : 0.55}
-                                  stroke={highlighted ? "#F4B400" : "#FFFFFF"}
-                                  strokeWidth={highlighted ? 4 : 0.8}
-                                  style={{ cursor: "pointer", filter: highlighted ? "drop-shadow(0 0 5px rgba(244,180,0,.95))" : undefined }}
+                                  fillOpacity={scatterKeyword && !matched ? 0.12 : 0.55}
+                                  stroke="#FFFFFF"
+                                  strokeWidth={0.8}
+                                  style={{ cursor: "pointer" }}
                                 />
                               );
                             })}
                           </Scatter>
+                          {selectedAnalyticsInstitution && selectedAnalyticsInstitution.mult != null && selectedAnalyticsInstitution.mult > 0 && selectedAnalyticsInstitution.mult < 35 && selectedAnalyticsInstitution.roa != null && selectedAnalyticsInstitution.roa > -10 && selectedAnalyticsInstitution.roa < 10 && (
+                            <Scatter data={[selectedAnalyticsInstitution]} isAnimationActive={false} onClick={(node: any) => node?.cd && openDetail(node.cd)} shape={(props: any) => <g><circle cx={props.cx} cy={props.cy} r={15} fill="rgba(244,180,0,.22)" /><circle cx={props.cx} cy={props.cy} r={9} fill="#F4B400" stroke="#FFFFFF" strokeWidth={3} /><circle cx={props.cx} cy={props.cy} r={3.5} fill="#087F5B" /></g>} />
+                          )}
                         </ScatterChart>
                       </ResponsiveContainer>
                     </div>
@@ -886,7 +882,7 @@ export default function App() {
                                 <Cell
                                   key={i}
                                   fill={(p.roa ?? 0) < 0 ? SW_TERRA : SW_SAGE_DEEP}
-                                  fillOpacity={highlighted ? 1 : scatterKeyword && !matched ? 0.10 : 0.48}
+                                  fillOpacity={scatterKeyword && !matched ? 0.10 : 0.48}
                                   stroke={highlighted ? "#F4B400" : "#FFFFFF"}
                                   strokeWidth={highlighted ? 4 : 0.8}
                                   style={{ cursor: "pointer", filter: highlighted ? "drop-shadow(0 0 5px rgba(244,180,0,.95))" : undefined }}
@@ -894,6 +890,9 @@ export default function App() {
                               );
                             })}
                           </Scatter>
+                          {selectedAnalyticsInstitution && selectedAnalyticsInstitution.assetsEok >= 100 && selectedAnalyticsInstitution.roa != null && selectedAnalyticsInstitution.roa > -10 && selectedAnalyticsInstitution.roa < 10 && (
+                            <Scatter data={[selectedAnalyticsInstitution]} isAnimationActive={false} onClick={(node: any) => node?.cd && openDetail(node.cd)} shape={(props: any) => <g><circle cx={props.cx} cy={props.cy} r={15} fill="rgba(244,180,0,.22)" /><circle cx={props.cx} cy={props.cy} r={9} fill="#F4B400" stroke="#FFFFFF" strokeWidth={3} /><circle cx={props.cx} cy={props.cy} r={3.5} fill="#087F5B" /></g>} />
+                          )}
                         </ScatterChart>
                       </ResponsiveContainer>
                     </div>
@@ -934,7 +933,7 @@ export default function App() {
                               <Cell
                                 key={i}
                                 fill={(p.npl ?? 0) >= 3 || (p.ldr ?? 0) >= 100 ? SW_TERRA_DEEP : SW_SAGE_DEEP}
-                                fillOpacity={highlighted ? 1 : scatterKeyword && !matched ? 0.10 : 0.48}
+                                fillOpacity={scatterKeyword && !matched ? 0.10 : 0.48}
                                 stroke={highlighted ? "#F4B400" : "#FFFFFF"}
                                 strokeWidth={highlighted ? 4 : 0.8}
                                 style={{ cursor: "pointer", filter: highlighted ? "drop-shadow(0 0 5px rgba(244,180,0,.95))" : undefined }}
@@ -942,6 +941,9 @@ export default function App() {
                             );
                           })}
                         </Scatter>
+                        {selectedAnalyticsInstitution && selectedAnalyticsInstitution.ldr != null && selectedAnalyticsInstitution.ldr > 0 && selectedAnalyticsInstitution.ldr < 250 && selectedAnalyticsInstitution.npl != null && selectedAnalyticsInstitution.npl >= 0 && selectedAnalyticsInstitution.npl < 25 && (
+                          <Scatter data={[selectedAnalyticsInstitution]} isAnimationActive={false} onClick={(node: any) => node?.cd && openDetail(node.cd)} shape={(props: any) => <g><circle cx={props.cx} cy={props.cy} r={15} fill="rgba(244,180,0,.22)" /><circle cx={props.cx} cy={props.cy} r={9} fill="#F4B400" stroke="#FFFFFF" strokeWidth={3} /><circle cx={props.cx} cy={props.cy} r={3.5} fill="#087F5B" /></g>} />
+                        )}
                       </ScatterChart>
                     </ResponsiveContainer>
                   </div>
