@@ -15,6 +15,8 @@ interface Institution {
   city_name?: string;
 }
 
+interface RegionalIndicator { source:string; year:number; adm_cd:string; adm_nm:string; metric_key:string; metric_value?:number|null; unit?:string; }
+
 interface Observation {
   finance_cd: string;
   list_no: string;
@@ -291,6 +293,18 @@ async function handleDb(
       }, { headers: NO_CACHE });
     }
 
+    if (kind === "regionalIndicators") {
+      const year = Number(url.searchParams.get("year") || 0);
+      const source = url.searchParams.get("source") || "";
+      const result = await env.DB!.prepare(`
+        SELECT source,year,adm_cd,adm_nm,metric_key,metric_value,unit,fetched_at
+        FROM regional_context_observations
+        WHERE (? = 0 OR year = ?) AND (? = '' OR source = ?)
+        ORDER BY year DESC,adm_cd,metric_key LIMIT ?
+      `).bind(year,year,source,source,limit).all();
+      return Response.json({data:result.results,count:result.results.length},{headers:NO_CACHE});
+    }
+
     if (kind === "observations") {
       const financeCd = url.searchParams.get("financeCd") || "";
       const listNo = url.searchParams.get("listNo") || "";
@@ -444,6 +458,7 @@ async function handleImport(
   let payload: {
     institutions?: Institution[];
     observations?: Observation[];
+    regionalIndicators?: RegionalIndicator[];
   };
 
   try {
@@ -540,6 +555,15 @@ async function handleImport(
     );
   }
 
+  for (const x of payload.regionalIndicators || []) {
+    if (!x.source || !x.year || !x.adm_cd || !x.metric_key) continue;
+    statements.push(env.DB!.prepare(`
+      INSERT INTO regional_context_observations(source,year,adm_cd,adm_nm,metric_key,metric_value,unit)
+      VALUES(?,?,?,?,?,?,?) ON CONFLICT(source,year,adm_cd,metric_key) DO UPDATE SET
+      adm_nm=excluded.adm_nm,metric_value=excluded.metric_value,unit=excluded.unit,fetched_at=CURRENT_TIMESTAMP
+    `).bind(x.source,x.year,x.adm_cd,x.adm_nm,x.metric_key,x.metric_value??null,x.unit||null));
+  }
+
   try {
     for (let i = 0; i < statements.length; i += 100) {
       await env.DB!.batch(statements.slice(i, i + 100));
@@ -549,6 +573,7 @@ async function handleImport(
       ok: true,
       institutions: (payload.institutions || []).length,
       observations: (payload.observations || []).length,
+      regionalIndicators: (payload.regionalIndicators || []).length,
       statements: statements.length,
     }, { headers: NO_CACHE });
 
