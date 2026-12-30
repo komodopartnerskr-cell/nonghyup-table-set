@@ -1610,9 +1610,9 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
 
   const forwardNi = forecasts[2]?.netIncome ?? sumNi;
   const valuation = [
-    { name: "보수", ke: 0.11, g: 0, value: forwardNi > 0 ? forwardNi / 0.11 : null },
-    { name: "기준", ke: 0.10, g: 0.01, value: forwardNi > 0 ? forwardNi * 1.01 / 0.09 : null },
-    { name: "낙관", ke: 0.09, g: 0.02, value: forwardNi > 0 ? forwardNi * 1.02 / 0.07 : null },
+    { name: "보수", ke: 0.11, g: 0, value: forwardNi > 0 ? forwardNi / 0.11 / Math.pow(1.11, 3) : null },
+    { name: "기준", ke: 0.10, g: 0.01, value: forwardNi > 0 ? forwardNi * 1.01 / 0.09 / Math.pow(1.10, 3) : null },
+    { name: "낙관", ke: 0.09, g: 0.02, value: forwardNi > 0 ? forwardNi * 1.02 / 0.07 / Math.pow(1.09, 3) : null },
   ];
 
   const sortedAssets = [...allRows].sort((a, b) => (valueOf(b, "SQ003:A") ?? 0) - (valueOf(a, "SQ003:A") ?? 0));
@@ -1703,7 +1703,7 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
       </section>
 
       <section className="merger-model-section">
-        <div className="merger-section-title"><div><strong>06. 포워드 밸류에이션</strong><span>비상장 협동조합의 시장가격이 아닌 지속가능 잉여 창출력의 참고가치</span></div></div>
+        <div className="merger-section-title"><div><strong>06. 포워드 밸류에이션</strong><span>비상장 협동조합의 시장가격이 아닌 3년 차 지속가능 잉여의 현재가치</span></div></div>
         <div className="merger-valuation-grid">
           {valuation.map((v) => <div className="merger-valuation-card" key={v.name}><span>{v.name} 시나리오</span><strong>{v.value == null ? "산출 불가" : fmtKrw(v.value)}</strong><small>자본비용 {fmtPercent(v.ke*100,1)} · 영구성장률 {fmtPercent(v.g*100,1)}</small></div>)}
         </div>
@@ -1713,7 +1713,7 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
           <div><span>참고 P/B</span><strong>{valuation[1].value == null || proFormaEquity <= 0 ? "—" : (valuation[1].value/proFormaEquity).toFixed(2)+"배"}</strong></div>
           <div><span>3년 차 순이익</span><strong>{fmtKrw(forwardNi)}</strong></div>
         </div>
-        <p className="merger-footnote">참고가치는 3년 차 순이익을 기준으로 Gordon 성장모형(순이익 × (1+g) ÷ (자본비용−g))을 단순 적용한 경제적 가치 프록시입니다. 지역농협은 상장주식이 아니므로 실제 거래가격·주주가치·공정가치로 해석하면 안 됩니다. 조합원 출자금, 적립금의 법적 성격과 배당 제한, 정책지원 및 자본규제를 별도 반영하지 않은 참고 분석입니다.</p>
+        <p className="merger-footnote">참고가치는 3년 차 순이익을 기준으로 3년 차 순이익에 Gordon 성장모형(순이익 × (1+g) ÷ (자본비용−g))을 적용한 뒤 3년간 자본비용으로 할인한 경제적 가치 프록시입니다. 지역농협은 상장주식이 아니므로 실제 거래가격·주주가치·공정가치로 해석하면 안 됩니다. 조합원 출자금, 적립금의 법적 성격과 배당 제한, 정책지원 및 자본규제를 별도 반영하지 않은 참고 분석입니다.</p>
       </section>
 
       <section className="merger-model-section">
