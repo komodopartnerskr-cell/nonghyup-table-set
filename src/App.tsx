@@ -1529,6 +1529,7 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
   useEffect(() => {
     let cancelled = false;
     setHistoryLoading(true);
+    setHistoryByCode({});
     Promise.all(rows.map(async (row) => {
       try {
         const response = await fetch("/api/institution?finance_cd=" + encodeURIComponent(row.finance_cd));
@@ -1568,15 +1569,14 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
     rows.forEach((row) => {
       const observations = historyByCode[row.finance_cd] ?? [];
       const annual = new Map<number, Observation[]>();
-      observations.filter((o) => o.value != null && o.list_no === "SQ005" && o.account_cd === "A" && /^\d{6}$/.test(o.base_month)).forEach((o) => {
+      observations.filter((o) => o.value != null && o.list_no === "SQ005" && o.account_cd === "A" && /^\d{6}$/.test(o.base_month) && o.base_month.endsWith("12")).forEach((o) => {
         const year = Number(o.base_month.slice(0, 4));
         const list = annual.get(year) ?? [];
         list.push(o);
         annual.set(year, list);
       });
       annual.forEach((items, year) => {
-        const december = items.filter((o) => o.base_month.endsWith("12")).sort((a,b)=>a.base_month.localeCompare(b.base_month));
-        const selected = december[december.length - 1] ?? items.sort((a,b)=>a.base_month.localeCompare(b.base_month))[items.length - 1];
+        const selected = items.sort((a,b)=>a.base_month.localeCompare(b.base_month))[items.length - 1];
         if (selected?.value == null) return;
         const current = byYear.get(year) ?? { netIncome: 0, count: 0 };
         current.netIncome += selected.value;
@@ -1669,7 +1669,7 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
                 return <div className="merger-history-row" key={point.year}><span>{point.year}</span><div className="merger-history-track"><i style={{width: width + "%", background: point.netIncome < 0 ? "#d96b63" : "linear-gradient(90deg,#08794f,#287fa5)"}} /></div><strong className={point.netIncome < 0 ? "negative" : ""}>{fmtKrw(point.netIncome)}</strong></div>;
               })}
             </div>
-            <p className="merger-footnote">양 조합(또는 선택 조합) 모두에서 연도별 결산 관측치가 확인되는 연도만 표시합니다. 연말(12월) 값을 우선 사용하고, 없으면 해당 연도 최신 관측치를 사용합니다. 관측치가 누락되면 추세 계산에서 제외됩니다.</p>
+            <p className="merger-footnote">양 조합(또는 선택 조합) 모두에서 연도별 결산 관측치가 확인되는 연도만 표시합니다. 연말(12월) 결산 관측치만 사용합니다. 반기 누적 실적과 연간 실적이 혼합되는 것을 막기 위해 12월 값이 없는 연도는 제외합니다.</p>
           </>
         ) : <div className="merger-empty-state">{historyLoading ? "각 조합의 재무 이력을 불러오고 있습니다." : "선택한 조합들의 공통 연도별 당기순이익 이력이 없어 현재 실적을 기준으로 전망합니다."}</div>}
       </section>
@@ -1720,7 +1720,7 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
         <div className="merger-section-title"><div><strong>07. 법률·실사 체크리스트</strong><span>실제 합병 추진 시 반드시 확인할 사항</span></div></div>
         <div className="merger-legal-grid">
           <div><b>합병계약·총회</b><span>농협법 제75조·제35조에 따라 합병계약서 작성 및 각 조합 총회 의결</span></div>
-          <div><b>채권자 보호</b><span>제80조가 제72·73조를 준용하므로 1개월 이상 이의제출 공고 및 알고 있는 채권자에 대한 개별 최고, 이의 채권 변제 또는 상당한 담보 제공</span></div>
+          <div><b>채권자 보호</b><span>제80조가 제72·73조를 준용하므로 의결일부터 2주 이내 1개월 이상 이의제출 공고 및 알고 있는 채권자에 대한 개별 최고, 이의 채권 변제 또는 상당한 담보 제공</span></div>
           <div><b>인가·등기</b><span>농림축산식품부장관 인가 후 제95조에 따라 2주 이내 변경·해산 또는 설립등기</span></div>
           <div><b>포괄 승계</b><span>제79조에 따라 소멸 조합의 자산·부채·계약상 권리·의무 승계. 예금·대출 원장 및 담보·보증·소송·근로관계 확인</span></div>
           <div><b>자산 실사</b><span>대출채권 등급 재분류, 추가 충당금, 담보가치, 연체·고정이하여신, 우발채무 및 소송 검토</span></div>
