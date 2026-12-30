@@ -154,6 +154,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cachedAt, setCachedAt] = useState<number | null>(null);
+  const [regionalContext, setRegionalContext] = useState<Array<{year:number;adm_cd:string;adm_nm:string;metric_key:string;metric_value:number;unit:string}>>([]);
+  const [regionalContextError, setRegionalContextError] = useState<string | null>(null);
 
   const [tab, setTab] = useState<ViewTab>("overview");
   const [region, setRegion] = useState("ALL");
@@ -219,6 +221,18 @@ export default function App() {
   }
 
   useEffect(() => { loadDashboard(false); }, []);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(["farm_households","farm_population","aging_index","total_population"].map(async (metricKey) => {
+      const params = new URLSearchParams({kind:"regionalIndicators",source:"SGIS_CENSUS",metricKey,limit:"1000"});
+      const response = await fetch("/api/db?"+params.toString(),{cache:"no-store"});
+      if (!response.ok) throw new Error("지역 통계 조회 실패: "+response.status);
+      const json = await response.json();
+      return (json.data ?? []) as Array<{year:number;adm_cd:string;adm_nm:string;metric_key:string;metric_value:number;unit:string}>;
+    })).then((sets) => { if (!cancelled) setRegionalContext(sets.flat()); })
+      .catch((e) => { if (!cancelled) setRegionalContextError(String(e)); });
+    return () => { cancelled = true; };
+  }, []);
   useEffect(() => { try { localStorage.setItem("coop_insight_manual_merger_pairs", JSON.stringify(manualMergerPairs)); } catch {} }, [manualMergerPairs]);
 
 
@@ -1067,6 +1081,17 @@ export default function App() {
                       {topNplRows.length === 0 && <div className="empty">NPL 데이터가 없습니다.</div>}
                     </div>
                   </div>
+                </section>
+                <section className="panel">
+                  <div className="panel-head"><div><h2>지역 농업·인구 기반 데이터</h2><p>SGIS 농림어업총조사·총조사 주요지표. 농협의 영업기반을 지역 단위로 비교합니다.</p></div><span className="method-tag">2020 / 2025</span></div>
+                  {regionalContextError ? <div className="empty">지역 통계 조회 오류: {regionalContextError}</div> : regionalContext.length===0 ? <div className="empty">지역 통계가 아직 D1에 적재되지 않았습니다. SGIS 수집 스크립트를 실행하면 표시됩니다.</div> : <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>지역</th><th>연도</th><th>농가 수</th><th>농가 인구</th><th>총인구</th><th>노령화지수</th></tr></thead><tbody>
+                    {Array.from(new Map(regionalContext.map(x=>[x.year+"|"+x.adm_cd,x])).values()).sort((a,b)=>a.adm_nm.localeCompare(b.adm_nm,"ko")||a.year-b.year).map((x)=>{
+                      const group=regionalContext.filter(y=>y.year===x.year&&y.adm_cd===x.adm_cd);
+                      const val=(key:string)=>group.find(y=>y.metric_key===key)?.metric_value;
+                      return <tr key={x.year+"-"+x.adm_cd}><td><strong>{x.adm_nm}</strong></td><td>{x.year}</td><td>{fmtNumber(val("farm_households"))}</td><td>{fmtNumber(val("farm_population"))}</td><td>{fmtNumber(val("total_population"))}</td><td>{fmtNumber(val("aging_index"),1)}</td></tr>;
+                    })}
+                  </tbody></table></div>}
+                  <p className="risk-disclaimer">지역 단위 농가·인구 통계는 조합별 대출건전성 지표가 아닙니다. 해당 농협의 관할구역과 행정구역을 매칭한 뒤 영업기반·지역소멸 위험을 보조적으로 해석해야 합니다.</p>
                 </section>
                 <section className="panel">
                   <div className="panel-head"><div><h2>건전성 종합 모니터링</h2><p>NPL·예대율·수익성·손익을 한 행에서 비교합니다. 미공시 값은 공란으로 둡니다.</p></div><span className="method-tag">위험 신호 우선 정렬</span></div>
