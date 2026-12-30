@@ -819,7 +819,6 @@ export default function App() {
                           <Scatter data={dupontScatter} onClick={(node: any) => node?.cd && openDetail(node.cd)}>
                             {dupontScatter.map((p, i) => {
                               const matched = isScatterMatch(p);
-                              const highlighted = Boolean(scatterKeyword) && matched;
                               return (
                                 <Cell
                                   key={i}
