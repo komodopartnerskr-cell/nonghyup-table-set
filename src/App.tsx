@@ -1532,7 +1532,8 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
     setHistoryByCode({});
     Promise.all(rows.map(async (row) => {
       try {
-        const response = await fetch("/api/institution?finance_cd=" + encodeURIComponent(row.finance_cd));
+        const params = new URLSearchParams({ kind: "observations", financeCd: row.finance_cd, listNo: "SQ005", accountCd: "A", limit: "2000" });
+        const response = await fetch("/api/db?" + params.toString(), { cache: "no-store" });
         if (!response.ok) return [row.finance_cd, [] as Observation[]] as const;
         const json = await response.json();
         return [row.finance_cd, Array.isArray(json.observations) ? json.observations as Observation[] : []] as const;
