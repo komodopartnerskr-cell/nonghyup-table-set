@@ -2750,3 +2750,95 @@ button { -webkit-tap-highlight-color:transparent }
   .spark-sub {font-size:8px}
   .analytics-select-row {grid-template-columns:1fr}
 }
+
+
+/* Mobile repair pass — prevent grid overflow and normalize component sizing */
+@media (max-width:760px) {
+  *,*::before,*::after {box-sizing:border-box!important}
+  html,body,#root,.app {max-width:100%!important;min-width:0!important;overflow-x:clip!important}
+  .top-bar,.top-bar-inner,.container,main,header,section,article,footer,
+  .panel,.table-card,.insight-table-wrap,.analytics-toolbar,.analytics-toolbar-enhanced,
+  .directory-section,.detail-body,.detail-section,.bento-stack {min-width:0!important;max-width:100%!important}
+  .container {display:flex!important;flex-direction:column!important;gap:12px!important;padding:13px 12px 42px!important}
+  .workspace-page-heading {width:100%!important;min-width:0!important}
+  .workspace-heading-copy,.workspace-heading-context {width:100%!important;min-width:0!important}
+  .workspace-heading-copy h1 {font-size:clamp(19px,5.5vw,23px)!important;overflow-wrap:anywhere}
+  .workspace-heading-copy p {font-size:11px!important;line-height:1.55!important;overflow-wrap:anywhere}
+  .hero-title-row.hero-banner {display:block!important;width:100%!important;min-height:0!important;padding:17px 15px!important}
+  .hero-copy {width:100%!important;max-width:100%!important}
+  .hero-banner h1 {font-size:clamp(19px,5.4vw,23px)!important;overflow-wrap:anywhere}
+  .hero-banner .hero-sub {font-size:10px!important;line-height:1.55!important}
+  .hero-actions {display:flex!important;flex-wrap:wrap!important;width:100%!important}
+  .hero-action {max-width:100%!important;white-space:normal!important}
+  .kpi-grid-4,.insight-kpi-grid,.detail-kpis {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;width:100%!important}
+  .kpi-grid-4 > *,.insight-kpi,.kpi {min-width:0!important;width:100%!important;max-width:100%!important}
+  .spark-card {align-items:flex-start!important;flex-direction:column!important;gap:7px!important}
+  .spark-chart {width:100%!important;max-width:100%!important;height:26px!important;flex:0 0 26px!important}
+  .spark-value,.kpi-value {font-size:clamp(14px,4.2vw,19px)!important;overflow-wrap:anywhere!important}
+  .executive-signals {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important}
+  .executive-signal-intro,.signal-action {grid-column:1/-1!important}
+  .bento-stack,.bento-row-main,.bento-row-3 {display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:100%!important;gap:10px!important}
+  .bento-row-main > *,.bento-row-3 > * {grid-column:auto!important;width:100%!important;min-width:0!important;max-width:100%!important}
+  .panel {width:100%!important;height:auto!important;padding:13px!important;overflow:hidden!important}
+  .panel-head {display:flex!important;flex-direction:column!important;align-items:flex-start!important;width:100%!important}
+  .panel-head h2,.panel-head p {max-width:100%!important;overflow-wrap:anywhere!important}
+  .chart-box,.chart-wrap {display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;height:230px!important;min-height:0!important}
+  .chart-box > *, .chart-wrap > *, .recharts-responsive-container {max-width:100%!important;min-width:0!important}
+  .recharts-wrapper,.recharts-surface {max-width:100%!important}
+  .cartogram-wrap {display:flex!important;flex-direction:column!important;width:100%!important}
+  .cartogram-grid {width:100%!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:repeat(5,minmax(38px,auto))!important}
+  .top-regions {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important}
+  .top-regions-title {grid-column:1/-1!important}
+  .top-region-card {min-width:0!important}
+  .tr-info {min-width:0!important}
+  .tr-info strong,.tr-info span {overflow-wrap:anywhere!important}
+  .rank-list,.rank-item,.rank-top {min-width:0!important;width:100%!important}
+  .insight-heading {width:100%!important;min-width:0!important}
+  .insight-heading h2 {font-size:17px!important;overflow-wrap:anywhere}
+  .analytics-toolbar,.analytics-toolbar-enhanced {display:flex!important;flex-direction:column!important;align-items:stretch!important;width:100%!important}
+  .analytics-select-row {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important}
+  .analytics-select-field {min-width:0!important;width:100%!important}
+  .analytics-select-field select,.analytics-select-field input,
+  .filter-group select,.filter-group input,.input,.select,input,select {width:100%;min-width:0!important;max-width:100%!important}
+  .analytics-search-wrap,.analytics-search {width:100%!important;min-width:0!important;max-width:100%!important}
+  .analytics-search-results {left:0!important;right:0!important;width:100%!important;max-width:100%!important}
+  .candidate-grid,.delta-grid,.risk-score-grid,.position-grid {display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:100%!important}
+  .candidate-card,.delta-card,.risk-score-card {width:100%!important;min-width:0!important}
+  .dupont-equation {display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:100%!important;gap:7px!important}
+  .dupont-box {width:100%!important;min-width:0!important}
+  .dupont-op {display:none!important}
+  .history-chart-heading {display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:8px!important}
+  .history-range-tabs {display:flex!important;flex-wrap:wrap!important;max-width:100%!important}
+  .filter-bar-wrap,.filter-bar {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important}
+  .filter-group {min-width:0!important;width:100%!important}
+  .filter-count {margin-left:0!important}
+  .quick-chips {width:100%!important}
+  .table-card,.insight-table-wrap {width:100%!important;max-width:100%!important;overflow:hidden!important}
+  .table-scroll,.table-wrap,.risk-table-wrap {display:block!important;width:100%!important;max-width:100%!important;overflow-x:auto!important;overscroll-behavior-x:contain!important}
+  .table,.insight-table {width:max-content!important;min-width:650px!important;max-width:none!important}
+  .pagination {flex-wrap:wrap!important}
+  .compare-bar {left:8px!important;right:8px!important;bottom:8px!important;width:auto!important;max-width:none!important;transform:none!important}
+  .compare-chips {min-width:0!important;max-width:100%!important}
+  .compare-actions {display:flex!important;flex-wrap:wrap!important;gap:6px!important}
+  .overlay {padding:0!important}
+  .sheet {width:100%!important;max-width:100%!important}
+  .dialog {width:calc(100% - 16px)!important;max-width:calc(100% - 16px)!important}
+  .dash-footer {display:flex!important;flex-direction:column!important;gap:5px!important;align-items:flex-start!important;width:100%!important}
+  .risk-disclaimer {font-size:9px!important;line-height:1.55!important;overflow-wrap:anywhere!important}
+}
+@media (max-width:420px) {
+  .top-bar-inner {grid-template-columns:minmax(0,1fr) auto!important;gap:6px!important;padding:8px 9px 6px!important}
+  .sidebar-brand-copy span {max-width:130px!important}
+  .chip-reset {padding:0 6px!important;font-size:8px!important}
+  .nav-tabs {gap:3px!important}
+  .nav-tab {padding:0 8px!important;font-size:9px!important}
+  .container {padding-left:9px!important;padding-right:9px!important}
+  .kpi-grid-4,.insight-kpi-grid,.detail-kpis {gap:6px!important}
+  .kpi-grid-4 > * {padding:10px!important}
+  .spark-label,.kpi-label {font-size:8px!important}
+  .spark-value,.kpi-value {font-size:14px!important}
+  .analytics-select-row,.filter-bar-wrap,.filter-bar {grid-template-columns:minmax(0,1fr)!important}
+  .cartogram-grid {grid-template-rows:repeat(5,minmax(34px,auto))!important;gap:4px!important}
+  .tile-name {font-size:8px!important}
+  .tile-val {font-size:7px!important}
+}
