@@ -1720,3 +1720,199 @@ body,html,#root,.app,.container,main { background-color:#fff!important; }
 @media(max-width:760px) {
   .analytics-select-row { grid-template-columns:1fr!important; }
 }
+
+
+/* COOP INSIGHT — professional product UI system */
+:root {
+  --ci-green:#087f5b;
+  --ci-green-strong:#056548;
+  --ci-blue:#176bb0;
+  --ci-teal:#0b947b;
+  --ci-text:#183c31;
+  --ci-muted:#71847b;
+  --ci-border:#e4ece7;
+  --ci-soft:#f6f9f7;
+  --ci-shadow:0 8px 26px rgba(23,61,44,.055);
+}
+html,body,#root,.app,.container,main { background:#fff!important; }
+body { color:var(--ci-text); }
+button,input,select { font-family:inherit; }
+button { -webkit-tap-highlight-color:transparent; }
+.top-bar {
+  height:66px;
+  background:rgba(255,255,255,.96)!important;
+  border-bottom:1px solid var(--ci-border);
+  box-shadow:0 2px 12px rgba(23,61,44,.035);
+  backdrop-filter:blur(14px);
+}
+.top-bar-inner { max-width:1440px; padding-inline:clamp(18px,3vw,42px); }
+.nav-tabs { gap:4px; }
+.nav-tab {
+  padding:0 15px;
+  color:#718078;
+  font-size:13px;
+  font-weight:650;
+}
+.nav-tab:hover { color:var(--ci-green); background:#f7faf8; }
+.nav-tab.active {
+  color:var(--ci-green)!important;
+  background:linear-gradient(180deg,#f0f8f3 0%,#fff 100%)!important;
+}
+.nav-tab.active::after {
+  left:12px;right:12px;height:3px;
+  border-radius:4px 4px 0 0;
+  background:linear-gradient(90deg,var(--ci-green),var(--ci-teal),var(--ci-blue))!important;
+}
+.container {
+  max-width:1440px;
+  padding:clamp(24px,3vw,42px) clamp(18px,3vw,42px) 64px;
+  gap:24px;
+}
+.hero-banner {
+  border-radius:20px;
+  box-shadow:0 14px 34px rgba(8,95,73,.13);
+}
+.panel,.spark-card,.insight-kpi,.risk-score-card,.candidate-card,.institution-card {
+  border:1px solid var(--ci-border)!important;
+  border-radius:16px!important;
+  box-shadow:var(--ci-shadow)!important;
+}
+.panel { padding:clamp(18px,2vw,26px); }
+.panel-head { padding-bottom:13px; margin-bottom:17px; border-bottom:1px solid #edf1ee; }
+.panel-head h2 { font-size:15px; letter-spacing:-.035em; }
+.panel-head p { line-height:1.5; color:#829087; }
+.spark-card { padding:19px 20px; }
+.spark-card:hover,.rank-item:hover,.candidate-card:hover {
+  transform:translateY(-2px);
+  border-color:#b9d9c5!important;
+  box-shadow:0 12px 28px rgba(18,83,55,.09)!important;
+}
+button:focus-visible,input:focus-visible,select:focus-visible {
+  outline:3px solid rgba(23,107,176,.2);
+  outline-offset:2px;
+}
+.quick-chip,.sub-tab,.method-tag,.chip-reset {
+  border-radius:9px!important;
+  font-weight:650;
+}
+.quick-chip.active,.sub-tab.active {
+  color:#fff!important;
+  background:linear-gradient(105deg,#087f5b,#0b947b 55%,#176bb0)!important;
+  border-color:transparent!important;
+}
+.input,.select,.filter-group select,.analytics-select-field select,
+.merger-add-controls select,.analytics-search {
+  border:1px solid #dce7e0!important;
+  border-radius:10px!important;
+  background:#fff!important;
+  min-height:42px;
+  padding-inline:12px;
+  color:#244638;
+}
+.input:focus,.select:focus,.filter-group select:focus {
+  border-color:#0b947b!important;
+  box-shadow:0 0 0 3px rgba(11,148,123,.1);
+}
+.table-card { border:1px solid var(--ci-border); border-radius:16px; box-shadow:var(--ci-shadow); }
+.table thead th {
+  background:#f7faf8;
+  color:#61756a;
+  font-size:11px;
+  font-weight:750;
+  letter-spacing:.015em;
+  border-bottom:1px solid #e5eee8;
+}
+.table tbody td { border-bottom:1px solid #eef2ef; }
+.table tbody tr:hover { background:#f4f9f5; }
+.chart-wrap,.chart-box { min-width:0; }
+.chart-tooltip {
+  border-radius:11px!important;
+  padding:10px 12px!important;
+  box-shadow:0 12px 30px rgba(20,61,43,.14)!important;
+}
+.detail-body { gap:22px; }
+.detail-section {
+  padding:20px 0;
+  border-bottom:1px solid #edf1ee;
+}
+.detail-section:last-child { border-bottom:0; }
+.section-title {
+  color:#183c31;
+  font-size:16px;
+  font-weight:780;
+  letter-spacing:-.035em;
+  margin-bottom:14px;
+}
+.detail-kpis .kpi {
+  border:1px solid #e5ede7;
+  border-radius:12px;
+  padding:15px 16px;
+  background:#fff;
+}
+.kpi-label { color:#77877e; font-size:11px; font-weight:700; }
+.kpi-value { color:#183c31; font-size:20px; font-weight:780; letter-spacing:-.035em; }
+.history-chart-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  margin-bottom:8px;
+}
+.history-chart-heading .section-title { margin:0; }
+.history-range-tabs {
+  display:inline-flex;
+  gap:3px;
+  padding:4px;
+  border:1px solid #e2ebe5;
+  border-radius:10px;
+  background:#f7faf8;
+}
+.history-range-tabs button {
+  min-height:30px;
+  padding:0 11px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:#728178;
+  font-size:11px;
+  font-weight:700;
+  cursor:pointer;
+}
+.history-range-tabs button.active {
+  color:#fff;
+  background:linear-gradient(105deg,#087f5b,#0b947b 58%,#176bb0);
+  box-shadow:0 2px 7px rgba(8,127,91,.16);
+}
+.chart-wrap .recharts-cartesian-grid-horizontal line,
+.chart-box .recharts-cartesian-grid-horizontal line { stroke:#e9efeb; }
+.chart-wrap .recharts-text,.chart-box .recharts-text { fill:#78877e; }
+.hero-actions .hero-action { border-radius:10px; font-weight:700; }
+.btn-primary,.merger-add-button,.compare-action,.primary-button {
+  border-radius:10px!important;
+  background:linear-gradient(105deg,#087f5b 0%,#0b947b 55%,#176bb0 100%)!important;
+}
+.analytics-toolbar-enhanced { border-radius:15px!important; box-shadow:0 5px 20px rgba(22,72,49,.04); }
+.analytics-select-field select { min-height:44px; }
+.analytics-selected-chip { border-radius:10px; }
+.modal,.modal-card,.detail-modal {
+  border-radius:18px!important;
+  border:1px solid #e3ebe5!important;
+  box-shadow:0 24px 70px rgba(17,48,33,.2)!important;
+}
+@media(max-width:900px) {
+  .top-bar { height:auto; min-height:60px; }
+  .top-bar-inner { align-items:stretch; flex-direction:column; gap:0; padding:0 16px; }
+  .nav-tabs { width:100%; height:54px; overflow-x:auto; scrollbar-width:none; }
+  .nav-tabs::-webkit-scrollbar { display:none; }
+  .nav-tab { flex:0 0 auto; padding:0 12px; }
+  .top-actions { justify-content:flex-end; padding:0 0 10px; }
+  .container { padding-top:22px; }
+}
+@media(max-width:620px) {
+  .container { gap:17px; padding-inline:14px; }
+  .panel { padding:16px; }
+  .history-chart-heading { align-items:flex-start; flex-direction:column; }
+  .history-range-tabs { width:100%; }
+  .history-range-tabs button { flex:1; }
+  .detail-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
