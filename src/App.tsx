@@ -1556,6 +1556,7 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
   const mergedDebtRatio = sumEq > 0 ? (sumLiab / sumEq) * 100 : 0;
   const mergedRoa = sumAssets > 0 ? (sumNi / sumAssets) * 100 : 0;
   const mergedRoe = sumEq > 0 ? (sumNi / sumEq) * 100 : 0;
+  const avgNpl = nplCount > 0 ? sumNpl / nplCount : null;
   const writeDown = sumEq * Math.max(0, impairmentPct) / 100;
   const proFormaAssets = sumAssets - writeDown;
   const proFormaEquity = sumEq - writeDown;
@@ -1636,6 +1637,7 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
           <KPI label="당기순이익" value={fmtKrw(sumNi)} negative={sumNi < 0} />
           <KPI label="합산 ROA" value={fmtPercent(mergedRoa, 2)} />
           <KPI label="합산 ROE" value={fmtPercent(mergedRoe, 2)} />
+          <KPI label="NPL 단순평균" value={fmtPercent(avgNpl, 2)} />
         </div>
         <div className="merger-balance-table">
           <div><span>자산총계</span><strong>{fmtKrw(sumAssets)}</strong><small>각 조합 자산 합계</small></div>
@@ -1647,7 +1649,17 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
       </section>
 
       <section className="merger-model-section">
-        <div className="merger-section-title"><div><strong>02. 과거 실적 연결</strong><span>선택한 각 농협의 과거 재무 관측치를 불러와 합산</span></div><span className="merger-data-state">{historyLoading ? "과거 데이터 조회 중" : historicalSeries.length ? "과거 데이터 연결" : "과거 데이터 미확보"}</span></div>
+        <div className="merger-section-title"><div><strong>02. 조합별 인수 실사 포인트</strong><span>고정이하여신·수익성 기준으로 승계 전 확인</span></div></div>
+        <div className="merger-forecast-table-wrap">
+          <table className="merger-forecast-table"><thead><tr><th>조합</th><th>자산총계</th><th>당기순이익</th><th>ROA</th><th>NPL 비율</th></tr></thead><tbody>
+            {rows.map((r)=><tr key={r.finance_cd}><td>{r.finance_nm}</td><td>{fmtKrw(valueOf(r,"SQ003:A"))}</td><td className={(valueOf(r,"SQ005:A")??0)<0?"negative":""}>{fmtKrw(valueOf(r,"SQ005:A"))}</td><td>{fmtPercent(valueOf(r,"SQ008:C"),2)}</td><td>{fmtPercent(valueOf(r,"SQ007:C"),2)}</td></tr>)}
+          </tbody></table>
+        </div>
+        <p className="merger-footnote">NPL은 대출잔액 가중치를 확보하지 못해 단순평균으로만 표시합니다. 실제 추가 충당금은 채무자별 연체·담보·회수가능액과 자산건전성 분류를 재검토해 산정해야 합니다.</p>
+      </section>
+
+      <section className="merger-model-section">
+        <div className="merger-section-title"><div><strong>03. 과거 실적 연결</strong><span>선택한 각 농협의 과거 재무 관측치를 불러와 합산</span></div><span className="merger-data-state">{historyLoading ? "과거 데이터 조회 중" : historicalSeries.length ? "과거 데이터 연결" : "과거 데이터 미확보"}</span></div>
         {historicalSeries.length ? (
           <>
             <div className="merger-history-chart">
@@ -1663,7 +1675,7 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
       </section>
 
       <section className="merger-model-section">
-        <div className="merger-section-title"><div><strong>03. 통합 시너지 및 실사 조정</strong><span>아래 가정을 바꾸면 포워드 실적과 가치가 즉시 재계산됩니다.</span></div></div>
+        <div className="merger-section-title"><div><strong>04. 통합 시너지 및 실사 조정</strong><span>아래 가정을 바꾸면 포워드 실적과 가치가 즉시 재계산됩니다.</span></div></div>
         <div className="merger-assumption-grid">
           <label><span>연간 정상화 순이익 개선액</span><div><input type="number" min="0" step="1" value={synergyEok} onChange={(e)=>setSynergyEok(Math.max(0,Number(e.target.value)||0))}/><b>억원</b></div><small>중복 인력·점포·전산·조달비용 절감 등 순효과 가정</small></label>
           <label><span>일회성 통합 비용</span><div><input type="number" min="0" step="1" value={integrationEok} onChange={(e)=>setIntegrationEok(Math.max(0,Number(e.target.value)||0))}/><b>억원</b></div><small>전산 전환·조직 통합·점포 조정 등 1년 차 비용</small></label>
@@ -1678,7 +1690,7 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
       </section>
 
       <section className="merger-model-section">
-        <div className="merger-section-title"><div><strong>04. 3개년 포워드 실적</strong><span>과거 성장률을 제한적으로 반영하고 시너지 실현률을 단계 적용</span></div><span className="merger-data-state">성장률 {fmtPercent(historicalGrowth * 100, 1)}</span></div>
+        <div className="merger-section-title"><div><strong>05. 3개년 포워드 실적</strong><span>과거 성장률을 제한적으로 반영하고 시너지 실현률을 단계 적용</span></div><span className="merger-data-state">성장률 {fmtPercent(historicalGrowth * 100, 1)}</span></div>
         <div className="merger-forecast-table-wrap">
           <table className="merger-forecast-table"><thead><tr><th>구분</th><th>1년 차</th><th>2년 차</th><th>3년 차</th></tr></thead><tbody>
             <tr><td>기존 사업 추정 순이익</td>{forecasts.map((x)=><td key={x.year}>{fmtKrw(x.base)}</td>)}</tr>
@@ -1691,7 +1703,7 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
       </section>
 
       <section className="merger-model-section">
-        <div className="merger-section-title"><div><strong>05. 포워드 밸류에이션</strong><span>비상장 협동조합의 시장가격이 아닌 지속가능 잉여 창출력의 참고가치</span></div></div>
+        <div className="merger-section-title"><div><strong>06. 포워드 밸류에이션</strong><span>비상장 협동조합의 시장가격이 아닌 지속가능 잉여 창출력의 참고가치</span></div></div>
         <div className="merger-valuation-grid">
           {valuation.map((v) => <div className="merger-valuation-card" key={v.name}><span>{v.name} 시나리오</span><strong>{v.value == null ? "산출 불가" : fmtKrw(v.value)}</strong><small>자본비용 {fmtPercent(v.ke*100,1)} · 영구성장률 {fmtPercent(v.g*100,1)}</small></div>)}
         </div>
@@ -1705,13 +1717,14 @@ function MergerContent({ rows, allRows }: { rows: DashboardRow[]; allRows: Dashb
       </section>
 
       <section className="merger-model-section">
-        <div className="merger-section-title"><div><strong>06. 법률·실사 체크리스트</strong><span>실제 합병 추진 시 반드시 확인할 사항</span></div></div>
+        <div className="merger-section-title"><div><strong>07. 법률·실사 체크리스트</strong><span>실제 합병 추진 시 반드시 확인할 사항</span></div></div>
         <div className="merger-legal-grid">
           <div><b>합병계약·총회</b><span>농협법 제75조·제35조에 따라 합병계약서 작성 및 각 조합 총회 의결</span></div>
           <div><b>채권자 보호</b><span>제80조가 제72·73조를 준용하므로 1개월 이상 이의제출 공고 및 알고 있는 채권자에 대한 개별 최고, 이의 채권 변제 또는 상당한 담보 제공</span></div>
           <div><b>인가·등기</b><span>농림축산식품부장관 인가 후 제95조에 따라 2주 이내 변경·해산 또는 설립등기</span></div>
           <div><b>포괄 승계</b><span>제79조에 따라 소멸 조합의 자산·부채·계약상 권리·의무 승계. 예금·대출 원장 및 담보·보증·소송·근로관계 확인</span></div>
           <div><b>자산 실사</b><span>대출채권 등급 재분류, 추가 충당금, 담보가치, 연체·고정이하여신, 우발채무 및 소송 검토</span></div>
+          <div><b>합병 지원</b><span>농협법 제76조에 따라 국가·중앙회가 필요하다고 인정하면 예산 범위에서 합병자금 지원 가능. 구조개선법상 부실조합 합병은 별도 지원·손실분담 심사</span></div>
           <div><b>사업·조직 통합</b><span>점포·인력·전산·브랜드·조합원 출자·정관·사업구역·중앙회 및 상호금융 관련 신고·승인 검토</span></div>
         </div>
         <p className="merger-footnote">부실조합 구조개선 절차가 적용되는 경우에는 「농협구조개선법」상 별도 자금지원·실사·손실분담 원칙이 적용될 수 있습니다. 본 화면은 법률 검토를 대체하지 않으며 실제 인가·회계처리 전에는 최신 정관, 감독규정 및 농협회계규정 확인이 필요합니다.</p>
