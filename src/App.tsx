@@ -541,7 +541,6 @@ export default function App() {
       <header className="top-bar">
         <div className="top-bar-inner">
           <div className="sidebar-brand"><div className="sidebar-brand-mark">NH</div><div className="sidebar-brand-copy"><strong>NH INSIGHT</strong><span>NATIONAL AGRICULTURAL FINANCE INTELLIGENCE</span></div></div>
-          <div className="sidebar-section-label">WORKSPACE</div>
           <nav className="nav-tabs" role="tablist">
             <button className={`nav-tab ${tab === "overview" ? "active" : ""}`} onClick={() => setTab("overview")}>전국 현황</button>
             <button className={`nav-tab ${tab === "analytics" ? "active" : ""}`} onClick={() => setTab("analytics")}>재무 분석</button>
@@ -550,10 +549,6 @@ export default function App() {
             <button className={`nav-tab ${tab === "merger" ? "active" : ""}`} onClick={() => setTab("merger")}>합병 후보</button>
             <button className={`nav-tab ${tab === "directory" ? "active" : ""}`} onClick={() => setTab("directory")}>농협 목록</button>
           </nav>
-          <div className="top-actions">
-            {region !== "ALL" && <button className="chip-reset" onClick={() => setRegion("ALL")}>{region} ✕</button>}
-            
-          </div>
         </div>
       </header>
 
