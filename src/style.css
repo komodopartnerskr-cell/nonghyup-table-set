@@ -2987,3 +2987,96 @@ button { -webkit-tap-highlight-color:transparent }
   .nav-tab {height:33px!important;min-height:33px!important;border:0!important;border-radius:5px!important;background:transparent!important;font-size:10px!important}
   .nav-tab.active {background:#edf5f0!important;box-shadow:none!important}
 }
+
+
+/* NH INSIGHT — clean, contemporary navigation */
+.top-bar {
+  background:#fff!important;
+  border-right:1px solid #e9efec!important;
+  box-shadow:0 0 24px rgba(22,53,40,.025)!important;
+}
+.top-bar-inner {padding:25px 14px 20px!important}
+.sidebar-brand {
+  padding:2px 9px 26px!important;
+  gap:10px!important;
+}
+.sidebar-brand-mark {
+  width:36px!important;height:36px!important;flex:0 0 36px!important;
+  display:grid!important;place-items:center!important;
+  border-radius:11px!important;
+  background:linear-gradient(145deg,#08794f 0%,#139477 55%,#287fa5 100%)!important;
+  color:#fff!important;font-size:12px!important;font-weight:800!important;
+  box-shadow:0 5px 12px rgba(8,121,79,.13)!important;
+}
+.sidebar-brand-copy strong {
+  color:#18382d!important;font-size:15px!important;
+  letter-spacing:.045em!important;font-weight:800!important;
+}
+.nav-tabs {gap:5px!important}
+.nav-tab {
+  position:relative!important;
+  height:42px!important;min-height:42px!important;flex:0 0 42px!important;
+  padding:0 13px!important;margin:0!important;
+  border:1px solid transparent!important;border-radius:9px!important;
+  background:transparent!important;color:#687970!important;
+  font-size:12px!important;font-weight:600!important;
+  letter-spacing:-.01em!important;
+  transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease!important;
+}
+.nav-tab::before {display:none!important}
+.nav-tab:hover {
+  color:#176b4e!important;background:#f5f8f6!important;
+  border-color:#edf2ef!important;transform:translateX(2px)!important;
+}
+.nav-tab.active {
+  color:#08794f!important;
+  background:linear-gradient(100deg,#edf7f1 0%,#f0f6f8 100%)!important;
+  border-color:#e3efe8!important;
+  box-shadow:inset 3px 0 0 #0c8a60!important;
+  font-weight:750!important;
+}
+.top-actions {display:none!important}
+@media (max-width:760px) {
+  .top-bar {
+    position:sticky!important;top:0!important;z-index:60!important;
+    background:rgba(255,255,255,.97)!important;
+    border:0!important;border-bottom:1px solid #e9efec!important;
+    box-shadow:0 4px 18px rgba(23,55,41,.035)!important;
+    backdrop-filter:blur(12px)!important;
+  }
+  .top-bar-inner {
+    display:flex!important;flex-direction:column!important;
+    gap:9px!important;padding:10px 12px 11px!important;
+  }
+  .sidebar-brand {padding:0 1px 2px!important;gap:9px!important}
+  .sidebar-brand-mark {
+    width:30px!important;height:30px!important;flex-basis:30px!important;
+    border-radius:9px!important;font-size:10px!important;
+  }
+  .sidebar-brand-copy strong {font-size:13px!important}
+  .nav-tabs {
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    grid-auto-rows:34px!important;gap:5px!important;
+    width:100%!important;height:auto!important;min-height:0!important;
+    padding:0!important;overflow:visible!important;
+  }
+  .nav-tab {
+    width:100%!important;height:34px!important;min-height:34px!important;
+    flex:auto!important;padding:0 4px!important;
+    border:1px solid #edf1ee!important;border-radius:7px!important;
+    background:#fafcfb!important;color:#738078!important;
+    font-size:10px!important;font-weight:600!important;
+    transform:none!important;white-space:nowrap!important;
+  }
+  .nav-tab:hover {transform:none!important}
+  .nav-tab.active {
+    background:linear-gradient(110deg,#e9f5ed 0%,#edf5f7 100%)!important;
+    border-color:#dcebe2!important;box-shadow:none!important;
+    color:#08794f!important;
+  }
+}
+@media (max-width:390px) {
+  .top-bar-inner {padding:9px 9px 10px!important}
+  .nav-tabs {grid-auto-rows:32px!important;gap:4px!important}
+  .nav-tab {height:32px!important;min-height:32px!important;font-size:9px!important}
+}
