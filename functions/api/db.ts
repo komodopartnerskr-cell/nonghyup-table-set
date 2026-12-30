@@ -16,6 +16,17 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       ).bind(region || "", region || "", q, q, q, limit).all();
       return Response.json({ data: result.results, count: result.results.length });
     }
+    if (kind === "regionalIndicators") {
+      const year = Number(url.searchParams.get("year") || 0);
+      const source = url.searchParams.get("source") || "";
+      const result = await env.DB.prepare(
+        `SELECT source,year,adm_cd,adm_nm,metric_key,metric_value,unit,fetched_at
+         FROM regional_context_observations
+         WHERE (? = 0 OR year = ?) AND (? = '' OR source = ?)
+         ORDER BY year DESC,adm_cd,metric_key LIMIT ?`
+      ).bind(year,year,source,source,limit).all();
+      return Response.json({data:result.results,count:result.results.length},{headers:{"Cache-Control":"no-store"}});
+    }
     if (kind === "observations") {
       const financeCd = url.searchParams.get("financeCd") || "";
       const listNo = url.searchParams.get("listNo") || "";
