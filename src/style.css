@@ -5821,3 +5821,68 @@ button { -webkit-tap-highlight-color:transparent; }
 @media (max-width:390px) {
   .cinema-region-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Brand is a home control; regional tiles reveal a useful regional snapshot. */
+.sidebar-brand-button {
+  appearance:none;
+  border:0;
+  background:transparent;
+  color:inherit;
+  width:100%;
+  text-align:left;
+  cursor:pointer;
+  font:inherit;
+}
+.sidebar-brand-button:hover .sidebar-brand-copy strong {color:#087f5b}
+.sidebar-brand-button:focus-visible {outline:2px solid #16845d;outline-offset:4px;border-radius:8px}
+.cinema-region-summary {
+  display:flex;
+  flex-direction:column;
+  gap:13px;
+  padding:16px;
+  border:1px solid #e2ebe5;
+  border-radius:12px;
+  background:linear-gradient(180deg,#fbfdfb 0%,#f5faf6 100%);
+}
+.cinema-region-summary-head {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+}
+.cinema-region-summary-head h3 {margin:3px 0 2px;color:#203b2e;font-size:17px}
+.cinema-region-summary-head p {margin:0;color:#819087;font-size:11px}
+.cinema-region-summary-head > strong {
+  flex:0 0 auto;
+  padding:7px 10px;
+  border:1px solid #dce9df;
+  border-radius:8px;
+  background:#fff;
+  color:#176b50;
+  font-size:12px;
+}
+.cinema-region-kpis {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.cinema-region-kpis > div {
+  display:flex;flex-direction:column;gap:5px;min-width:0;
+  padding:11px 12px;border:1px solid #e6eee8;border-radius:9px;background:#fff;
+}
+.cinema-region-kpis span {color:#819087;font-size:10px;font-weight:650}
+.cinema-region-kpis strong {color:#203b2e;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.cinema-region-top {display:flex;flex-direction:column;gap:6px}
+.cinema-region-top > span {margin-bottom:2px;color:#64766b;font-size:10px;font-weight:750}
+.cinema-region-top button {
+  display:grid;grid-template-columns:25px minmax(0,1fr) auto;align-items:center;gap:8px;
+  width:100%;min-width:0;padding:8px 10px;border:1px solid #e7eee9;border-radius:8px;
+  background:#fff;text-align:left;cursor:pointer;
+}
+.cinema-region-top button b {display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#eaf5ee;color:#087f5b;font-size:10px}
+.cinema-region-top button strong {overflow:hidden;color:#344b3d;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.cinema-region-top button small {color:#6c8174;font-size:10px;font-variant-numeric:tabular-nums}
+@media(max-width:720px) {
+  .cinema-region-summary {padding:12px}
+  .cinema-region-kpis {grid-template-columns:1fr 1fr}
+  .cinema-region-kpis > div:last-child {grid-column:1/-1}
+  .cinema-region-kpis strong {font-size:15px}
+  .cinema-region-summary-head {flex-direction:column}
+}
