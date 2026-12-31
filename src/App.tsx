@@ -208,7 +208,7 @@ export default function App() {
   const [q, setQ] = useState("");
   const [sortBy, setSortBy] = useState<SortKey>("assets");
   const [page, setPage] = useState(0);
-  const [directoryRegion, setDirectoryRegion] = useState("");
+  const [directoryRegion, setDirectoryRegion] = useState("ALL");
   const [directoryCity, setDirectoryCity] = useState("");
 
   const [kpiModal, setKpiModal] = useState<KpiKey | null>(null);
@@ -343,9 +343,9 @@ export default function App() {
   }, [data, directoryRegion]);
 
   const directoryFiltered = useMemo(() => {
-    if (!data || !directoryRegion) return [];
+    if (!data) return [];
     return data.institutions.filter((r) => {
-      if (normalizeRegion(r.region_name, r.city_name) !== directoryRegion) return false;
+      if (directoryRegion !== "ALL" && normalizeRegion(r.region_name, r.city_name) !== directoryRegion) return false;
       const city = (r.city_name || addressLocality(r.address) || "").trim();
       if (directoryCity && city !== directoryCity) return false;
       if (q.trim() && !r.finance_nm.includes(q.trim()) && !r.finance_cd.includes(q.trim())) return false;
@@ -1472,32 +1472,30 @@ export default function App() {
               <section className="directory-section fade-up">
                 <div className="directory-explorer panel">
                   <div className="directory-explorer-head">
-                    <div><span className="eyebrow-dark">FIND YOUR COOPERATIVE</span><h2>지역농협 찾기</h2><p>영화관 좌석을 고르듯 시·도를 선택하고, 시·군·구를 좁힌 뒤 원하는 농협을 선택하세요.</p></div>
-                    <div className="directory-step-count"><b>{directoryRegion ? directoryCity ? "03" : "02" : "01"}</b><span>/ 03 단계</span></div>
+                    <div><span className="eyebrow-dark">COOPERATIVE DIRECTORY</span><h2>전체 농협 목록</h2><p>지역을 선택해 좁혀보거나 전체 농협을 기존 목록 형태로 확인할 수 있습니다.</p></div>
+                    <div className="directory-total-count"><strong>{fmtNumber(directoryFiltered.length)}</strong><span>개 조합</span></div>
                   </div>
-                  <div className="directory-step">
-                    <div className="directory-step-title"><span>01</span><strong>시·도 선택</strong><small>전국 {fmtNumber(data.institutions.length)}개 조합</small></div>
-                    <div className="directory-region-grid">
-                      {directoryRegions.map((item) => <button type="button" key={item.name} className={directoryRegion === item.name ? "directory-choice active" : "directory-choice"} onClick={() => { setDirectoryRegion(item.name); setDirectoryCity(""); setPage(0); }}><strong>{item.name}</strong><span>{fmtNumber(item.count)}개 농협</span></button>)}
-                    </div>
+                  <div className="directory-filter-bar">
+                    <label className="directory-filter-field"><span>시·도</span><select value={directoryRegion} onChange={(e)=>{setDirectoryRegion(e.target.value);setDirectoryCity("");setPage(0);}}>
+                      <option value="ALL">전국 전체</option>
+                      {directoryRegions.map((item)=><option key={item.name} value={item.name}>{item.name} ({fmtNumber(item.count)}개)</option>)}
+                    </select></label>
+                    <label className="directory-filter-field"><span>시·군·구</span><select value={directoryCity} disabled={directoryRegion==="ALL"} onChange={(e)=>{setDirectoryCity(e.target.value);setPage(0);}}>
+                      <option value="">전체 시·군·구</option>
+                      {directoryCities.map((item)=><option key={item.name} value={item.name}>{item.name} ({fmtNumber(item.count)}개)</option>)}
+                    </select></label>
+                    <label className="directory-filter-field directory-search-field"><span>농협 검색</span><input className="input" type="search" placeholder="농협명 또는 기관코드" value={q} onChange={(e)=>{setQ(e.target.value);setPage(0);}}/></label>
+                    <button className="btn btn-ghost directory-reset" onClick={()=>{setDirectoryRegion("ALL");setDirectoryCity("");setQ("");setQuickFilter("ALL");setSortBy("assets");setPage(0);}}>초기화</button>
                   </div>
-                  {directoryRegion && <div className="directory-step">
-                    <div className="directory-step-title"><span>02</span><strong>{directoryRegion} 시·군·구 선택</strong><small>{fmtNumber(directoryCities.reduce((sum,x)=>sum+x.count,0))}개 농협</small></div>
-                    <div className="directory-city-grid">
-                      <button type="button" className={!directoryCity ? "directory-city active" : "directory-city"} onClick={() => { setDirectoryCity(""); setPage(0); }}><strong>{directoryRegion} 전체</strong><span>{fmtNumber(directoryCities.reduce((sum,x)=>sum+x.count,0))}개</span></button>
-                      {directoryCities.map((item) => <button type="button" key={item.name} className={directoryCity === item.name ? "directory-city active" : "directory-city"} onClick={() => { setDirectoryCity(item.name); setPage(0); }}><strong>{item.name}</strong><span>{fmtNumber(item.count)}개</span></button>)}
-                    </div>
-                  </div>}
-                  {directoryRegion && <div className="directory-step directory-results-step">
-                    <div className="directory-step-title"><span>03</span><strong>농협 선택</strong><small>{fmtNumber(directoryFiltered.length)}개 검색 결과</small></div>
-                    <div className="directory-search-row"><input className="input" type="search" placeholder="농협명 또는 기관코드 검색" value={q} onChange={(e)=>{setQ(e.target.value);setPage(0);}}/><button className="btn btn-ghost" onClick={()=>{setDirectoryRegion("");setDirectoryCity("");setQ("");setQuickFilter("ALL");setPage(0);}}>처음부터</button></div>
-                    <div className="directory-institution-grid">
-                      {directoryPaged.map((row)=><button type="button" className="directory-institution" key={row.finance_cd} onClick={()=>openDetail(row.finance_cd)}><span className="directory-institution-mark">NH</span><span className="directory-institution-copy"><strong>{row.finance_nm}</strong><small>{row.city_name || directoryRegion} · 기관코드 {row.finance_cd}</small></span><span className="directory-institution-arrow">›</span></button>)}
-                      {directoryPaged.length===0 && <div className="empty">조건에 맞는 농협이 없습니다.</div>}
-                    </div>
-                    {directoryTotalPages > 1 && <div className="pagination"><button className="btn btn-ghost" disabled={directorySafePage===0} onClick={()=>setPage(p=>Math.max(0,p-1))}>이전</button><span className="page-info">{fmtNumber(directorySafePage+1)} / {fmtNumber(directoryTotalPages)}</span><button className="btn btn-ghost" disabled={directorySafePage>=directoryTotalPages-1} onClick={()=>setPage(p=>Math.min(directoryTotalPages-1,p+1))}>다음</button></div>}
-                  </div>}
-                  {!directoryRegion && <div className="directory-empty-prompt"><span>지역을 선택하면 다음 단계가 열립니다.</span><b>시·도 → 시·군·구 → 농협</b></div>}
+                  <div className="directory-list-heading">
+                    <strong>{directoryRegion==="ALL"?"전국":directoryRegion}{directoryCity ? " · "+directoryCity : ""} 농협</strong>
+                    <span>농협명을 선택하면 상세 재무정보가 열립니다.</span>
+                  </div>
+                  <div className="directory-institution-grid">
+                    {directoryPaged.map((row)=><button type="button" className="directory-institution" key={row.finance_cd} onClick={()=>openDetail(row.finance_cd)}><span className="directory-institution-mark">NH</span><span className="directory-institution-copy"><strong>{row.finance_nm}</strong><small>{[normalizeRegion(row.region_name,row.city_name),row.city_name].filter(Boolean).join(" · ")} · 기관코드 {row.finance_cd}</small></span><span className="directory-institution-arrow">›</span></button>)}
+                    {directoryPaged.length===0 && <div className="empty">조건에 맞는 농협이 없습니다.</div>}
+                  </div>
+                  {directoryTotalPages > 1 && <div className="pagination"><button className="btn btn-ghost" disabled={directorySafePage===0} onClick={()=>setPage(p=>Math.max(0,p-1))}>이전</button><span className="page-info">{fmtNumber(directorySafePage+1)} / {fmtNumber(directoryTotalPages)}</span><button className="btn btn-ghost" disabled={directorySafePage>=directoryTotalPages-1} onClick={()=>setPage(p=>Math.min(directoryTotalPages-1,p+1))}>다음</button></div>}
                 </div>
               </section>
             )}
