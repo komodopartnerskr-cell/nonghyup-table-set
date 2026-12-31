@@ -19,8 +19,8 @@ from collections import deque
 from pathlib import Path
 from html.parser import HTMLParser
 
-BASE = "https://nonghyup.ttmap.co.kr"
-START_URL = BASE + "/list_branch.jsp?menu=2&type=tab"
+BASE = "https://www.nonghyup.com"
+START_URL = BASE + "/introduce/organization/nhInfo.do"
 API = os.getenv("API_BASE_URL", "https://nonghyup-table-set.komodopartnerskr.workers.dev").rstrip("/")
 TOKEN = os.getenv("IMPORT_TOKEN", "")
 ARTIFACT_DIR = Path("artifacts")
@@ -81,21 +81,19 @@ def extract_rows(html: str):
     p.feed(html)
     out = []
     for cells in p.rows:
-        # Official directory result columns: checkbox, branch name, type, code, address, phone.
-        if len(cells) < 5:
+        # NH official organization page: cooperative name, postal code, address, phone, homepage.
+        if len(cells) < 4:
             continue
-        name = cells[1] if len(cells) > 1 else ""
-        category = cells[2] if len(cells) > 2 else ""
-        address = cells[4] if len(cells) > 4 else ""
-        phone = cells[5] if len(cells) > 5 else ""
+        name = clean(cells[0])
+        address = clean(cells[2])
+        phone = clean(cells[3])
         if not name or not address:
             continue
         if not re.search(r"(특별시|광역시|특별자치시|특별자치도|도)\s", address):
             continue
         if not re.search(r"(시|군|구)\s", address):
             continue
-        # Do not mistake NH Bank branches for local cooperatives.
-        if not re.search(r"농\s*[ㆍ·⋅]?\s*축협|농축협|지역농협|지역축협", category):
+        if not re.search(r"(농협|축협|원예농협|낙농농협)", name):
             continue
         out.append({"office_name": name, "address": address, "phone": phone, "raw": cells})
     return out
@@ -154,9 +152,14 @@ def main():
         if len(seen_urls) == 1:
             (OUT_DIR / "source_page_debug.html").write_text(html, encoding="utf-8")
             p = TableParser(); p.feed(html)
-            print(f"[DEBUG] 첫 페이지 HTML {len(html)}자 / 테이블 행 {len(p.rows)}개")
-            for sample in p.rows[:4]:
-                print(f"[DEBUG-ROW] {sample[:7]}")
+            onclicks = re.findall(r"""onclick\s*=\s*["']([^"']+)["']""", html, re.I)
+            scripts = re.findall(r"""<script[^>]+src\s*=\s*["']([^"']+)["']""", html, re.I)
+            (OUT_DIR / "pagination_debug.json").write_text(json.dumps({
+                "rows": p.rows[:8], "onclicks": onclicks[:80], "scripts": scripts[:80]
+            }, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(f"[DEBUG] 공식 농협 조직현황 HTML {len(html)}자 / 테이블 행 {len(p.rows)}개 / onclick {len(onclicks)}개 / script {len(scripts)}개")
+            for sample in p.rows[:5]:
+                print(f"[DEBUG-ROW] {sample[:6]}")
         for row in rows:
             key = (norm_name(row["office_name"]), row["address"])
             records[key] = row
@@ -198,7 +201,7 @@ def main():
 
     print(f"[RESULT] 공식 목록 행 {len(records)} / 주소 매칭 {len(matched)} / 미매칭 {len(review)}")
     if len(records) < 100:
-        raise RuntimeError("공식 페이지 목록을 충분히 수집하지 못했습니다. 페이지 구조를 확인해야 하므로 D1 반영을 중단합니다.")
+        raise RuntimeError("공식 농협 조직현황의 페이지네이션을 아직 완전히 수집하지 못했습니다. 진단 파일을 확인할 수 있도록 D1 반영을 중단합니다.")
     if not matched:
         raise RuntimeError("FISIS 기관명과 일치하는 본점 주소가 없습니다. D1 반영을 중단합니다.")
 
