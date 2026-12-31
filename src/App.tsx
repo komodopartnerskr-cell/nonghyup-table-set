@@ -252,7 +252,7 @@ export default function App() {
       const j = (await dashboardResponse.json()) as DashboardResponse;
       const directoryJson = directoryResponse.ok ? await directoryResponse.json() : { data: [] };
       const directory = new Map<string, { address?: string; region_name?: string; city_name?: string }>(
-        (directoryJson.data ?? []).map((row: any) => [row.finance_cd, row])
+        (directoryJson.data ?? []).map((row: any) => [row.finance_cd, row] as [string, { address?: string; region_name?: string; city_name?: string }])
       );
       if (dashboardResponse.ok && j.institutions) {
         const enriched: DashboardResponse = {
@@ -643,9 +643,9 @@ export default function App() {
   }, [regionStats]);
 
   function exportCsv() {
-    const header = ["코드", "농협명", "권역", "자산총계(원)", "부채총계(원)", "자본총계(원)", "부채비율(%)", "당기순이익(원)", "ROA(%)", "예대율(%)", "고정이하여신비율(%)"];
+    const header = ["코드", "농협명", "권역", "본점 주소", "자산총계(원)", "부채총계(원)", "자본총계(원)", "부채비율(%)", "당기순이익(원)", "ROA(%)", "예대율(%)", "고정이하여신비율(%)"];
     const lines = filtered.map((r) => [
-      r.finance_cd, r.finance_nm, normalizeRegion(r.region_name, r.city_name) ?? "",
+      r.finance_cd, r.finance_nm, normalizeRegion(r.region_name, r.city_name) ?? "", r.address ?? "",
       toWon(valueOf(r, "SQ003:A")) ?? "", toWon(valueOf(r, "SQ004:A4")) ?? "", toWon(valueOf(r, "SQ004:AA")) ?? "",
       calcLiabilityRatio(r)?.toFixed(1) ?? "", toWon(valueOf(r, "SQ005:A")) ?? "",
       valueOf(r, "SQ008:C")?.toFixed(2) ?? "", valueOf(r, "SQ009:C")?.toFixed(1) ?? "", valueOf(r, "SQ007:C")?.toFixed(2) ?? "",
@@ -1394,13 +1394,14 @@ export default function App() {
                 <div className="panel table-card">
                   <div className="table-scroll">
                     <table className="table">
-                      <thead><tr><th style={{ width: 44 }} /><th>농협</th><th>지역</th><th className="num">자산총계</th><th className="num">부채총계</th><th className="num">자본총계</th><th className="num">부채비율</th><th className="num">당기순이익</th><th className="num">NPL</th></tr></thead>
+                      <thead><tr><th style={{ width: 44 }} /><th>농협</th><th>지역</th><th>본점 주소</th><th className="num">자산총계</th><th className="num">부채총계</th><th className="num">자본총계</th><th className="num">부채비율</th><th className="num">당기순이익</th><th className="num">NPL</th></tr></thead>
                       <tbody>
                         {paged.map((row) => (
                           <tr key={row.finance_cd} onClick={() => openDetail(row.finance_cd)}>
                             <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={compare.has(row.finance_cd)} onChange={() => toggleCompare(row.finance_cd)} aria-label="비교 선택" /></td>
                             <td><div className="inst-name">{row.finance_nm}</div><div className="inst-code">{row.finance_cd}</div></td>
                             <td>{normalizeRegion(row.region_name, row.city_name) ?? "—"}</td>
+                            <td style={{ minWidth: 220, maxWidth: 320, whiteSpace: "normal", color: row.address ? SW_INK_SOFT : "#A0AEC0" }}>{row.address || "주소 미수집"}</td>
                             <td className="num">{fmtKrw(valueOf(row, "SQ003:A"))}</td>
                             <td className="num">{fmtKrw(valueOf(row, "SQ004:A4"))}</td>
                             <td className="num">{fmtKrw(valueOf(row, "SQ004:AA"))}</td>
@@ -1409,7 +1410,7 @@ export default function App() {
                             <td className="num">{fmtPercent(valueOf(row, "SQ007:C"), 2)}</td>
                           </tr>
                         ))}
-                        {paged.length === 0 && <tr><td colSpan={9} className="empty-cell">조건에 맞는 농협이 없습니다.</td></tr>}
+                        {paged.length === 0 && <tr><td colSpan={10} className="empty-cell">조건에 맞는 농협이 없습니다.</td></tr>}
                       </tbody>
                     </table>
                   </div>
