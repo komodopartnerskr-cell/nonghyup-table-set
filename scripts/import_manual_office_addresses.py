@@ -38,6 +38,15 @@ VERIFIED = [
     {"finance_cd":"0010027485818","finance_nm":"천안배농협","address":"충청남도 천안시 서북구 성환읍 연암율금로 508","source_url":"https://www.nhhanaro.co.kr/nahh_70350.do?boardId=1&categoryDepth=0009&categoryId=70&id=nahh007_010200000000&page=1"},
     {"finance_cd":"0010027601030","finance_nm":"평동농협","address":"광주광역시 광산구 평동로800번길 16","source_url":"https://www.nhhanaro.co.kr/nahh_70095.do?boardId=1&categoryDepth=&categoryId=&id=nahh001_010200000000"},
     {"finance_cd":"0010027743172","finance_nm":"함창농협","address":"경상북도 상주시 함창읍 함창시장1길 10","source_url":"https://www.nhhanaro.co.kr/nahh_70350.do?boardId=1&categoryDepth=0005&categoryId=66&id=nahh007_010200000000&page=1"}
+
+    {"finance_cd":"0010027235811","finance_nm":"동경기인삼농협","address":"경기도 이천시 서이천로 952","source_url":"https://kginsam.nonghyup.com/kginsam/94671/subview.do"},
+    {"finance_cd":"0010027207814","finance_nm":"수원원예농협","address":"경기도 수원시 권선구 세권로 243","source_url":"https://www.nhhanaro.co.kr/nahh_70350.do?boardId=1&id=nahh007_010200000000&siteId=nahh007"},
+    {"finance_cd":"0010027817848","finance_nm":"영남원예농협","address":"경상남도 김해시 호계로 293","source_url":"https://www.saramin.co.kr/zf_user/company-info/view/csn/QmU3NmxkdXptZG11UUxzb3Nma2kzUT09/company_nm/%EC%98%81%EB%82%A8%EC%9B%90%EC%98%88%EB%86%8D%EC%97%85%ED%98%91%EB%8F%99%EC%A1%B0%ED%95%A9"},
+    {"finance_cd":"0010027603021","finance_nm":"월산농협","address":"전라남도 담양군 월산면 도개안길 69-15","source_url":"https://mapcarta.com/ko/W623631952"},
+    {"finance_cd":"0010027613068","finance_nm":"율촌농협","address":"전라남도 여수시 율촌면 율촌로 100-4","source_url":"https://www.yeosu.go.kr/contents/8907/bank_list_202204.pdf"},
+    {"finance_cd":"0010027463038","finance_nm":"장암농협","address":"충청남도 부여군 장암면 장암로 14","source_url":"https://jangam.nonghyup.com/user/indexSub.do?codyMenuSeq=5769756&siteId=jangam"},
+    {"finance_cd":"0010027755041","finance_nm":"평해농협","address":"경상북도 울진군 평해읍 평해로 83","source_url":"https://www.114.co.kr/search/detail?comp_id=5100310&comp_tp_cd=TEL&upjong_cd=761006"},
+    {"finance_cd":"0010027471095","finance_nm":"화성농협","address":"충청남도 청양군 화성면 무한로 125-3","source_url":"https://www.nhhanaro.co.kr/nahh_70350.do?boardId=1&categoryDepth=0009&categoryId=70&id=nahh007_010200000000&page=1"},
 ]
 
 def get_institutions():
