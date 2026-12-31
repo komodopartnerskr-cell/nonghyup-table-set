@@ -35,6 +35,7 @@ jobs:
           SGIS_CONSUMER_KEY: ${{ secrets.SGIS_CONSUMER_KEY }}
           SGIS_CONSUMER_SECRET: ${{ secrets.SGIS_CONSUMER_SECRET }}
           IMPORT_TOKEN: ${{ secrets.IMPORT_TOKEN }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
         run: |
           python scripts/sgis_sync.py \
             --import-url "https://nonghyuptable.eu.org/api/import" \
