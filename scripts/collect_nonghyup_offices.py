@@ -158,15 +158,15 @@ def main():
     # The page's own JavaScript sets pageIndex and submits #frm.
     first_html = get(START_URL)
     page_numbers = sorted({int(x) for x in re.findall(
-        r"fn_psad_select_brdList\\((\\d+)\\)", first_html
+        r"fn_psad_select_brdList\((\d+)\)", first_html
     )})
     last_page = max(page_numbers or [1])
     print(f"[INFO] 공식 페이지네이션 확인: 1~{last_page}페이지")
 
     p = TableParser()
     p.feed(first_html)
-    onclicks = re.findall(r"""onclick\\s*=\\s*["']([^"']+)["']""", first_html, re.I)
-    scripts = re.findall(r"""<script[^>]+src\\s*=\\s*["']([^"']+)["']""", first_html, re.I)
+    onclicks = re.findall(r"""onclick\s*=\s*["']([^"']+)["']""", first_html, re.I)
+    scripts = re.findall(r"""<script[^>]+src\s*=\s*["']([^"']+)["']""", first_html, re.I)
     (OUT_DIR / "source_page_debug.html").write_text(first_html, encoding="utf-8")
     (OUT_DIR / "pagination_debug.json").write_text(json.dumps({
         "rows": p.rows[:8], "onclicks": onclicks[:80], "scripts": scripts[:80],
