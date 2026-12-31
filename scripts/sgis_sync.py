@@ -205,14 +205,12 @@ def main():
 
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
-    # Prefer the workflow's configured API base URL when available, while
-    # retaining --import-url as a fallback. This avoids losing a full SGIS
-    # collection when one hostname has a temporary DNS resolution failure.
+    # Use the explicitly supplied import URL first. API_BASE_URL is only
+    # a fallback so the workflow can target its intended Worker endpoint.
     api_base = os.getenv("API_BASE_URL", "").strip().rstrip("/")
-    endpoints = []
+    endpoints = [args.import_url]
     if api_base:
         endpoints.append(api_base if api_base.endswith("/api/import") else api_base + "/api/import")
-    endpoints.append(args.import_url)
     endpoints = list(dict.fromkeys(url for url in endpoints if url))
 
     import_error = None
