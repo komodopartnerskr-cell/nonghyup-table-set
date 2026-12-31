@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "./components/ui/button";
 import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar,
   ScatterChart, Scatter, ZAxis, ReferenceLine,
@@ -558,12 +559,12 @@ export default function App() {
         <div className="top-bar-inner">
           <div className="sidebar-brand"><div className="sidebar-brand-mark">NH</div><div className="sidebar-brand-copy"><strong>NH INSIGHT</strong><span>NATIONAL AGRICULTURAL FINANCE INTELLIGENCE</span></div></div>
           <nav className="nav-tabs" role="tablist">
-            <button className={`nav-tab ${tab === "overview" ? "active" : ""}`} onClick={() => setTab("overview")}>전국 현황</button>
-            <button className={`nav-tab ${tab === "analytics" ? "active" : ""}`} onClick={() => setTab("analytics")}>재무 분석</button>
-            <button className={`nav-tab ${tab === "risk" ? "active" : ""}`} onClick={() => setTab("risk")}>건전성·리스크</button>
-            <button className={`nav-tab ${tab === "benchmark" ? "active" : ""}`} onClick={() => setTab("benchmark")}>상대평가</button>
-            <button className={`nav-tab ${tab === "merger" ? "active" : ""}`} onClick={() => setTab("merger")}>합병 후보</button>
-            <button className={`nav-tab ${tab === "directory" ? "active" : ""}`} onClick={() => setTab("directory")}>농협 목록</button>
+            <Button variant={tab === "overview" ? "secondary" : "ghost"} size="sm" className={`nav-tab ${tab === "overview" ? "active" : ""}`} onClick={() => setTab("overview")}>전국 현황</Button>
+            <Button variant={tab === "analytics" ? "secondary" : "ghost"} size="sm" className={`nav-tab ${tab === "analytics" ? "active" : ""}`} onClick={() => setTab("analytics")}>재무 분석</Button>
+            <Button variant={tab === "risk" ? "secondary" : "ghost"} size="sm" className={`nav-tab ${tab === "risk" ? "active" : ""}`} onClick={() => setTab("risk")}>건전성·리스크</Button>
+            <Button variant={tab === "benchmark" ? "secondary" : "ghost"} size="sm" className={`nav-tab ${tab === "benchmark" ? "active" : ""}`} onClick={() => setTab("benchmark")}>상대평가</Button>
+            <Button variant={tab === "merger" ? "secondary" : "ghost"} size="sm" className={`nav-tab ${tab === "merger" ? "active" : ""}`} onClick={() => setTab("merger")}>합병 후보</Button>
+            <Button variant={tab === "directory" ? "secondary" : "ghost"} size="sm" className={`nav-tab ${tab === "directory" ? "active" : ""}`} onClick={() => setTab("directory")}>농협 목록</Button>
           </nav>
         </div>
       </header>
