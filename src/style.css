@@ -5751,77 +5751,19 @@ button { -webkit-tap-highlight-color:transparent; }
 }
 
 
-/* Cinema-style cooperative selector */
-.cinema-region-grid {
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(118px,1fr));
-  gap:10px;
+/* Original cinema-style directory layout restored */
+.directory-explorer { gap: 18px; padding: 15px !important; }
+  .directory-explorer-head { gap: 8px; }
+  .directory-explorer-head p { max-width: 280px; line-height: 1.5; }
+  .directory-region-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+  .directory-choice { min-height: 58px; padding: 8px; }
+  .directory-choice strong { font-size: 12px; }
+  .directory-city-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+  .directory-institution-grid { grid-template-columns: minmax(0,1fr); }
+  .directory-institution { min-height: 62px; }
+  .directory-search-row { align-items: stretch; }
+  .directory-search-row .btn { padding: 0 10px; white-space: nowrap; }
 }
-.cinema-region-tile {
-  display:flex;
-  flex-direction:column;
-  align-items:flex-start;
-  justify-content:space-between;
-  gap:7px;
-  min-height:102px;
-  padding:13px 14px;
-  border:1px solid #e1eae4;
-  border-radius:10px;
-  background:#fff;
-  color:#233b30;
-  text-align:left;
-  cursor:pointer;
-  transition:border-color .15s ease,background .15s ease,box-shadow .15s ease;
-}
-.cinema-region-tile:hover {border-color:#9bc9ae;background:#f8fcf9}
-.cinema-region-tile.selected {border:2px solid #16845d;background:#f0f8f3;box-shadow:0 0 0 2px rgba(22,132,93,.07)}
-.cinema-tile-kicker {color:#8b9a91;font-size:8px;font-weight:800;letter-spacing:.12em}
-.cinema-region-tile strong {color:#173b30;font-size:19px;font-weight:800}
-.cinema-region-tile small {color:#718078;font-size:10px}
-.cinema-city-section {display:flex;flex-direction:column;gap:10px;padding:15px;border:1px solid #e7eee9;border-radius:11px;background:#fafcfb}
-.cinema-section-title {display:flex;align-items:center;justify-content:space-between;gap:10px}
-.cinema-section-title strong {color:#263d32;font-size:13px}
-.cinema-section-title span {color:#87948c;font-size:10px}
-.cinema-city-grid {display:flex;flex-wrap:wrap;gap:7px}
-.cinema-city-tile {
-  display:flex;align-items:center;gap:7px;
-  min-height:35px;padding:0 11px;
-  border:1px solid #e0e9e3;border-radius:7px;
-  background:#fff;color:#40564a;font-size:11px;font-weight:650;
-  cursor:pointer;
-}
-.cinema-city-tile small {color:#87948c;font-size:9px;font-weight:500}
-.cinema-city-tile.selected {border-color:#16845d;background:#eaf5ee;color:#126b4b}
-.directory-filter-bar {grid-template-columns:minmax(220px,1.5fr) minmax(150px,.8fr) auto}
-.ranking-panel {display:flex;flex-direction:column;gap:17px}
-.ranking-metric-tabs {display:flex;flex-wrap:wrap;gap:7px}
-.ranking-metric-tabs button {
-  min-height:36px;padding:0 13px;
-  border:1px solid #e0e8e2;border-radius:7px;
-  background:#fff;color:#52665a;font-size:11px;font-weight:700;
-  cursor:pointer;
-}
-.ranking-metric-tabs button.active {border-color:#16845d;background:#eaf5ee;color:#126b4b}
-.ranking-note {color:#849188;font-size:10px}
-.ranking-table-wrap {width:100%;overflow-x:auto}
-.ranking-table {min-width:560px}
-.ranking-table tbody tr {cursor:pointer}
-.ranking-table tbody tr:hover {background:#f6faf7}
-.ranking-rank {display:inline-flex;align-items:center;justify-content:center;min-width:25px;height:25px;border-radius:7px;background:#f1f4f2;color:#64746a;font-size:11px;font-weight:800}
-.ranking-rank.top-three {background:#e4f2e9;color:#087f5b}
-@media (max-width:720px) {
-  .cinema-region-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-  .cinema-region-tile {min-height:84px;padding:10px}
-  .cinema-region-tile strong {font-size:16px}
-  .cinema-city-section {padding:11px}
-  .directory-filter-bar {grid-template-columns:minmax(0,1fr) auto}
-  .directory-search-field {grid-column:1/-1}
-  .ranking-panel {padding:13px!important}
-}
-@media (max-width:390px) {
-  .cinema-region-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-
 
 /* Brand is a home control; regional tiles reveal a useful regional snapshot. */
 .sidebar-brand-button {
