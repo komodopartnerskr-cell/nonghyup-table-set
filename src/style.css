@@ -5752,6 +5752,7 @@ button { -webkit-tap-highlight-color:transparent; }
 
 
 /* Original cinema-style directory layout restored */
+@media (max-width: 640px) {
 .directory-explorer { gap: 18px; padding: 15px !important; }
   .directory-explorer-head { gap: 8px; }
   .directory-explorer-head p { max-width: 280px; line-height: 1.5; }
