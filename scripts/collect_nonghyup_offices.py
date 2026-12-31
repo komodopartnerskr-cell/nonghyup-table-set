@@ -15,15 +15,13 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+import http.cookiejar
 from collections import deque
 from pathlib import Path
 from html.parser import HTMLParser
 
 BASE = "https://www.nonghyup.com"
-START_URLS = [
-    "https://www.nonghyup.com/introduce/organization/nhInfo.do",
-    "https://nonghyup.com/introduce/organization/nhInfo.do",
-]
+START_URL = "https://www.nonghyup.com/introduce/organization/nhInfo.do"
 API = os.getenv("API_BASE_URL", "https://nonghyup-table-set.komodopartnerskr.workers.dev").rstrip("/")
 TOKEN = os.getenv("IMPORT_TOKEN", "")
 ARTIFACT_DIR = Path("artifacts")
@@ -45,12 +43,20 @@ def norm_name(s: str) -> str:
     s = re.sub(r"(본점|본소|본부)$", "", s)
     return re.sub(r"[^0-9A-Za-z가-힣]", "", s)
 
-def get(url: str) -> str:
+COOKIE_JAR = http.cookiejar.CookieJar()
+OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(COOKIE_JAR))
+
+def get(url: str, form: dict | None = None) -> str:
     last_error = None
     for attempt in range(1, 5):
         try:
-            req = urllib.request.Request(url, headers=HEADERS)
-            with urllib.request.urlopen(req, timeout=40) as r:
+            data = urllib.parse.urlencode(form).encode("utf-8") if form is not None else None
+            req = urllib.request.Request(url, data=data, headers={
+                **HEADERS,
+                "Referer": START_URL,
+                "Content-Type": "application/x-www-form-urlencoded" if data is not None else "text/html",
+            }, method="POST" if data is not None else "GET")
+            with OPENER.open(req, timeout=40) as r:
                 raw = r.read()
                 charset = r.headers.get_content_charset() or "utf-8"
             return raw.decode(charset, errors="replace")
@@ -147,39 +153,63 @@ def load_institutions():
 def main():
     by_name = load_institutions()
     print(f"[INFO] D1 기관명 {len(by_name)}개 로드")
-    queue = deque(START_URLS)
-    seen_urls, records = set(), {}
-    while queue and len(seen_urls) < 80:
-        url = queue.popleft()
-        if url in seen_urls:
-            continue
-        seen_urls.add(url)
+
+    # NH page pagination is a POST form submission, not a URL link.
+    # The page's own JavaScript sets pageIndex and submits #frm.
+    first_html = get(START_URL)
+    page_numbers = sorted({int(x) for x in re.findall(
+        r"fn_psad_select_brdList\\((\\d+)\\)", first_html
+    )})
+    last_page = max(page_numbers or [1])
+    print(f"[INFO] 공식 페이지네이션 확인: 1~{last_page}페이지")
+
+    p = TableParser()
+    p.feed(first_html)
+    onclicks = re.findall(r"""onclick\\s*=\\s*["']([^"']+)["']""", first_html, re.I)
+    scripts = re.findall(r"""<script[^>]+src\\s*=\\s*["']([^"']+)["']""", first_html, re.I)
+    (OUT_DIR / "source_page_debug.html").write_text(first_html, encoding="utf-8")
+    (OUT_DIR / "pagination_debug.json").write_text(json.dumps({
+        "rows": p.rows[:8], "onclicks": onclicks[:80], "scripts": scripts[:80],
+        "pagination_method": "POST form #frm; pageIndex",
+        "last_page": last_page,
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[DEBUG] 공식 HTML {len(first_html)}자 / 테이블 행 {len(p.rows)}개 / onclick {len(onclicks)}개")
+
+    records = {}
+    page_fingerprints = set()
+    failed_pages = []
+    for page_no in range(1, last_page + 1):
         try:
-            html = get(url)
+            html = first_html if page_no == 1 else get(START_URL, {
+                "pageIndex": str(page_no),
+                "indexRegion": "entire",
+                "searchCcwnm": "",
+                "searchWrd": "",
+            })
         except Exception as e:
-            print(f"[WARN] 페이지 수집 실패: {url} / {e}")
+            failed_pages.append({"page": page_no, "error": str(e)})
+            print(f"[WARN] {page_no}페이지 요청 실패: {e}")
             continue
+
         rows = extract_rows(html)
-        if len(seen_urls) == 1:
-            (OUT_DIR / "source_page_debug.html").write_text(html, encoding="utf-8")
-            p = TableParser(); p.feed(html)
-            onclicks = re.findall(r"""onclick\s*=\s*["']([^"']+)["']""", html, re.I)
-            scripts = re.findall(r"""<script[^>]+src\s*=\s*["']([^"']+)["']""", html, re.I)
-            (OUT_DIR / "pagination_debug.json").write_text(json.dumps({
-                "rows": p.rows[:8], "onclicks": onclicks[:80], "scripts": scripts[:80]
-            }, ensure_ascii=False, indent=2), encoding="utf-8")
-            print(f"[DEBUG] 공식 농협 조직현황 HTML {len(html)}자 / 테이블 행 {len(p.rows)}개 / onclick {len(onclicks)}개 / script {len(scripts)}개")
-            for sample in p.rows[:5]:
-                print(f"[DEBUG-ROW] {sample[:6]}")
+        fingerprint = tuple((x["office_name"], x["address"]) for x in rows)
+        if page_no > 1 and fingerprint in page_fingerprints:
+            failed_pages.append({"page": page_no, "error": "이전 페이지와 동일한 데이터 반환"})
+            print(f"[ERROR] {page_no}페이지가 앞 페이지와 동일하여 중단")
+            break
+        page_fingerprints.add(fingerprint)
         for row in rows:
             key = (norm_name(row["office_name"]), row["address"])
             records[key] = row
-        next_urls = discover_next_urls(html, url)
-        for nxt in sorted(next_urls):
-            if nxt not in seen_urls:
-                queue.append(nxt)
-        print(f"[PAGE] {len(seen_urls)}페이지 / 현재 페이지 추출 {len(rows)}행 / 누적 사무소 행 {len(records)} / 다음 링크 {len(next_urls)}개")
-        time.sleep(0.25)
+        print(f"[PAGE] {page_no}/{last_page} / 추출 {len(rows)}행 / 누적 고유 {len(records)}행")
+        time.sleep(0.2)
+
+    (OUT_DIR / "collection_diagnostics.json").write_text(json.dumps({
+        "expected_pages": last_page,
+        "completed_pages": len(page_fingerprints),
+        "unique_rows": len(records),
+        "failed_pages": failed_pages,
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
 
     matched, review = [], []
     for row in records.values():
@@ -211,8 +241,10 @@ def main():
     (OUT_DIR / "unmatched_institutions.json").write_text(json.dumps(review, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"[RESULT] 공식 목록 행 {len(records)} / 주소 매칭 {len(matched)} / 미매칭 {len(review)}")
+    if failed_pages or len(page_fingerprints) != last_page:
+        raise RuntimeError(f"페이지네이션 검증 실패: 완료 {len(page_fingerprints)}/{last_page}, 실패 {len(failed_pages)}. D1 반영 중단")
     if len(records) < 100:
-        raise RuntimeError("공식 농협 조직현황의 페이지네이션을 아직 완전히 수집하지 못했습니다. 진단 파일을 확인할 수 있도록 D1 반영을 중단합니다.")
+        raise RuntimeError("수집 고유 행이 100개 미만입니다. D1 반영을 중단합니다.")
     if not matched:
         raise RuntimeError("FISIS 기관명과 일치하는 본점 주소가 없습니다. D1 반영을 중단합니다.")
 
