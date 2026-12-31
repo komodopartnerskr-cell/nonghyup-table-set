@@ -411,19 +411,21 @@ export default function App() {
       "11":"서울","21":"부산","22":"대구","23":"인천","24":"광주","25":"대전","26":"울산","29":"세종",
       "31":"경기","32":"강원","33":"충북","34":"충남","35":"전북","36":"전남","37":"경북","38":"경남","39":"제주",
     };
-    const grouped = new Map<string,{region:string;year:number;population:number;farmHouseholds:number;farmPopulation:number;agingIndex:number|null}>();
+    const grouped = new Map<string,{region:string;year:number;population:number;farmHouseholds:number;farmPopulation:number;agingSum:number;agingCount:number;ageSum:number;ageCount:number;dependencySum:number;dependencyCount:number}>();
     for (const row of regionalContext) {
       const code=String(row.adm_cd).slice(0,2), regionName=regionByCode[code];
       if(!regionName) continue;
       const key=regionName+"|"+row.year;
-      const item=grouped.get(key)??{region:regionName,year:row.year,population:0,farmHouseholds:0,farmPopulation:0,agingIndex:null};
+      const item=grouped.get(key)??{region:regionName,year:row.year,population:0,farmHouseholds:0,farmPopulation:0,agingSum:0,agingCount:0,ageSum:0,ageCount:0,dependencySum:0,dependencyCount:0};
       if(row.metric_key==="total_population") item.population+=row.metric_value||0;
       if(row.metric_key==="farm_households") item.farmHouseholds+=row.metric_value||0;
       if(row.metric_key==="farm_population") item.farmPopulation+=row.metric_value||0;
-      if(row.metric_key==="aging_index") item.agingIndex=row.metric_value;
+      if(row.metric_key==="aging_index"){item.agingSum+=row.metric_value||0;item.agingCount++;}
+      if(row.metric_key==="average_age"){item.ageSum+=row.metric_value||0;item.ageCount++;}
+      if(row.metric_key==="old_age_dependency"){item.dependencySum+=row.metric_value||0;item.dependencyCount++;}
       grouped.set(key,item);
     }
-    return [...grouped.values()].sort((a,b)=>a.region.localeCompare(b.region,"ko")||a.year-b.year);
+    return [...grouped.values()].map(x=>({...x,agingIndex:x.agingCount?x.agingSum/x.agingCount:null,averageAge:x.ageCount?x.ageSum/x.ageCount:null,oldAgeDependency:x.dependencyCount?x.dependencySum/x.dependencyCount:null})).sort((a,b)=>a.region.localeCompare(b.region,"ko")||a.year-b.year);
   },[regionalContext]);
 
   const regionalChange = useMemo(() => {
@@ -755,8 +757,8 @@ export default function App() {
                     <div><span>농가 감소 지역</span><strong>{regionalChange.filter(x=>(x.farmChange??0)<0).length}개</strong></div>
                     <div><span>기준 연도</span><strong>2020 → 2025</strong></div>
                   </div>
-                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>시도</th><th>2025 총인구</th><th>인구 증감률</th><th>2025 농가 수</th><th>농가 증감률</th><th>2025 농가 인구</th><th>고령화지수</th><th>인구 변화</th></tr></thead><tbody>
-                    {regionalChange.map(x=><tr key={x.name}><td><strong>{x.name}</strong></td><td>{x.latest?fmtNumber(x.latest.population):"—"}</td><td><span className={(x.populationChange??0)<0?"regional-negative":"regional-positive"}>{x.populationChange==null?"—":fmtPercent(x.populationChange,1)}</span></td><td>{x.latest?fmtNumber(x.latest.farmHouseholds):"—"}</td><td><span className={(x.farmChange??0)<0?"regional-negative":"regional-positive"}>{x.farmChange==null?"—":fmtPercent(x.farmChange,1)}</span></td><td>{x.latest?fmtNumber(x.latest.farmPopulation):"—"}</td><td>{fmtNumber(x.latest?.agingIndex,1)}</td><td><div className="population-bar"><i style={{width:`${Math.min(100,Math.abs(x.populationChange??0)*5)}%`,background:(x.populationChange??0)<0?"#E16B64":"#159B75"}}/></div></td></tr>)}
+                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>시도</th><th>2025 총인구</th><th>인구 증감률</th><th>2025 농가 수</th><th>농가 증감률</th><th>2025 농가 인구</th><th>평균연령</th><th>고령화지수</th><th>노년부양비</th></tr></thead><tbody>
+                    {regionalChange.map(x=><tr key={x.name}><td><strong>{x.name}</strong></td><td>{x.latest?fmtNumber(x.latest.population):"—"}</td><td><span className={(x.populationChange??0)<0?"regional-negative":"regional-positive"}>{x.populationChange==null?"—":fmtPercent(x.populationChange,1)}</span></td><td>{x.latest?fmtNumber(x.latest.farmHouseholds):"—"}</td><td><span className={(x.farmChange??0)<0?"regional-negative":"regional-positive"}>{x.farmChange==null?"—":fmtPercent(x.farmChange,1)}</span></td><td>{x.latest?fmtNumber(x.latest.farmPopulation):"—"}</td><td>{fmtNumber(x.latest?.averageAge,1)}세</td><td>{fmtNumber(x.latest?.agingIndex,1)}</td><td>{fmtNumber(x.latest?.oldAgeDependency,1)}%</td></tr>)}
                   </tbody></table></div>
                 </>}
                 <p className="risk-disclaimer">SGIS 제공 행정구역 통계를 시도 코드 앞 두 자리 기준으로 합산했습니다. 2020년·2025년 통계의 조사 기준 차이와 행정구역 변동에 유의해야 하며, 인구·농가 감소율만으로 지역소멸을 확정하지 않습니다.</p>
