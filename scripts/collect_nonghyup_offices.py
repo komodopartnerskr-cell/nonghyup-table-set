@@ -90,12 +90,12 @@ def extract_rows(html: str):
         phone = cells[5] if len(cells) > 5 else ""
         if not name or not address:
             continue
-        if not re.search(r"(특별시|광역시|특별자치시|특별자치도|도)\\s", address):
+        if not re.search(r"(특별시|광역시|특별자치시|특별자치도|도)\s", address):
             continue
-        if not re.search(r"(시|군|구)\\s", address):
+        if not re.search(r"(시|군|구)\s", address):
             continue
         # Do not mistake NH Bank branches for local cooperatives.
-        if not re.search(r"농\\s*[ㆍ·⋅]?\\s*축협|농축협|지역농협|지역축협", category):
+        if not re.search(r"농\s*[ㆍ·⋅]?\s*축협|농축협|지역농협|지역축협", category):
             continue
         out.append({"office_name": name, "address": address, "phone": phone, "raw": cells})
     return out
