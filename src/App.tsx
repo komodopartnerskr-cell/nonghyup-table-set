@@ -383,6 +383,36 @@ export default function App() {
     return m;
   }, [regionStats]);
 
+  const regionalSummary = useMemo(() => {
+    const regionByCode: Record<string,string> = {
+      "11":"서울","21":"부산","22":"대구","23":"인천","24":"광주","25":"대전","26":"울산","29":"세종",
+      "31":"경기","32":"강원","33":"충북","34":"충남","35":"전북","36":"전남","37":"경북","38":"경남","39":"제주",
+    };
+    const grouped = new Map<string,{region:string;year:number;population:number;farmHouseholds:number;farmPopulation:number;agingIndex:number|null}>();
+    for (const row of regionalContext) {
+      const code=String(row.adm_cd).slice(0,2), regionName=regionByCode[code];
+      if(!regionName) continue;
+      const key=regionName+"|"+row.year;
+      const item=grouped.get(key)??{region:regionName,year:row.year,population:0,farmHouseholds:0,farmPopulation:0,agingIndex:null};
+      if(row.metric_key==="total_population") item.population+=row.metric_value||0;
+      if(row.metric_key==="farm_households") item.farmHouseholds+=row.metric_value||0;
+      if(row.metric_key==="farm_population") item.farmPopulation+=row.metric_value||0;
+      if(row.metric_key==="aging_index") item.agingIndex=row.metric_value;
+      grouped.set(key,item);
+    }
+    return [...grouped.values()].sort((a,b)=>a.region.localeCompare(b.region,"ko")||a.year-b.year);
+  },[regionalContext]);
+
+  const regionalChange = useMemo(() => {
+    return VALID_REGIONS.map((name)=>{
+      const old=regionalSummary.find(x=>x.region===name&&x.year===2020);
+      const latest=regionalSummary.find(x=>x.region===name&&x.year===2025);
+      const populationChange=old&&latest&&old.population>0?(latest.population/old.population-1)*100:null;
+      const farmChange=old&&latest&&old.farmHouseholds>0?(latest.farmHouseholds/old.farmHouseholds-1)*100:null;
+      return {name,old,latest,populationChange,farmChange};
+    }).filter(x=>x.latest||x.old).sort((a,b)=>(a.populationChange??0)-(b.populationChange??0));
+  },[regionalSummary]);
+
   const tierStats = useMemo(() => {
     const tiers = [
       { label: "초대형 (1조+)", minEok: 10_000, maxEok: Infinity, assets: 0, count: 0 },
@@ -611,6 +641,24 @@ export default function App() {
                 <SparkKpiCard label="총 자산" value={fmtKrw(summary.assets)} sub={`부채 ${fmtKrw(summary.liab)}`} bars={sparkData.assets} onClick={() => setKpiModal("assets")} />
                 <SparkKpiCard label="평균 부채비율" value={fmtPercent(summary.liabilityRatio)} sub="부채 ÷ 자본" bars={sparkData.liabRatio} onClick={() => setKpiModal("liabRatio")} />
                 <SparkKpiCard label="당기순이익 합계" value={fmtKrw(summary.netIncome)} sub={summary.avgRoa != null ? `평균 ROA ${fmtPercent(summary.avgRoa, 2)}` : "최신 기준"} negative={summary.netIncome < 0} bars={sparkData.netIncome} onClick={() => setKpiModal("netIncome")} />
+              </section>
+            )}
+
+            {tab === "overview" && (
+              <section className="panel regional-intelligence-panel">
+                <div className="panel-head"><div><h2>지역 기반 영업환경 변화</h2><p>SGIS 2020년 대비 2025년 인구·농가 변화 · 시도 단위 합산</p></div><span className="method-tag">SGIS CENSUS</span></div>
+                {regionalContextError ? <div className="empty">지역 통계 조회 오류: {regionalContextError}</div> : regionalChange.length===0 ? <div className="empty">SGIS 지역 통계가 없습니다. D1 적재 상태를 확인해 주세요.</div> : <>
+                  <div className="regional-intel-kpis">
+                    <div><span>분석 지역</span><strong>{regionalChange.length}개 시도</strong></div>
+                    <div><span>인구 감소 지역</span><strong>{regionalChange.filter(x=>(x.populationChange??0)<0).length}개</strong></div>
+                    <div><span>농가 감소 지역</span><strong>{regionalChange.filter(x=>(x.farmChange??0)<0).length}개</strong></div>
+                    <div><span>기준 연도</span><strong>2020 → 2025</strong></div>
+                  </div>
+                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>시도</th><th>2025 총인구</th><th>인구 증감률</th><th>2025 농가 수</th><th>농가 증감률</th><th>2025 농가 인구</th></tr></thead><tbody>
+                    {regionalChange.map(x=><tr key={x.name}><td><strong>{x.name}</strong></td><td>{x.latest?fmtNumber(x.latest.population):"—"}</td><td><span className={(x.populationChange??0)<0?"regional-negative":"regional-positive"}>{x.populationChange==null?"—":fmtPercent(x.populationChange,1)}</span></td><td>{x.latest?fmtNumber(x.latest.farmHouseholds):"—"}</td><td><span className={(x.farmChange??0)<0?"regional-negative":"regional-positive"}>{x.farmChange==null?"—":fmtPercent(x.farmChange,1)}</span></td><td>{x.latest?fmtNumber(x.latest.farmPopulation):"—"}</td></tr>)}
+                  </tbody></table></div>
+                </>}
+                <p className="risk-disclaimer">SGIS 제공 행정구역 통계를 시도 코드 앞 두 자리 기준으로 합산했습니다. 2020년·2025년 통계의 조사 기준 차이와 행정구역 변동에 유의해야 하며, 인구·농가 감소율만으로 지역소멸을 확정하지 않습니다.</p>
               </section>
             )}
 
