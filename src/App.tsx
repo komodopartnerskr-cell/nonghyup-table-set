@@ -144,7 +144,7 @@ function normalizeRegion(raw?: string | null, cityRaw?: string | null): string |
   if ((raw ?? "").includes("[폐]") || (raw ?? "").includes("지점")) return null;
   const city = (cityRaw ?? "").replace(/\s/g, "");
   // 세종시 편입 전 연기군·조치원읍 표기도 세종으로 통일
-  if (/세종|조치원|연기군/.test(city) || /세종/.test(raw ?? "")) return "세종";
+  if (/세종|조치원|연기/.test(city) || /세종/.test(raw ?? "")) return "세종";
   if (!raw) return null;
   return VALID_REGIONS.find((r) => raw.includes(r)) ?? null;
 }
@@ -593,7 +593,7 @@ export default function App() {
         const nplValues=[nplA,nplB].filter((v):v is number=>v!=null);
         const avgNpl=nplValues.length?nplValues.reduce((x,y)=>x+y,0)/nplValues.length:null;
         const sizeSimilarity=Math.min(aa,ba)/Math.max(aa,ba);
-        const reasons:string[]=["동일 시·군 생활권 필드"];
+        const reasons:string[]=["동일 시·군 본점 주소 기준"];
         let score=30;
         if(populationChange!=null){const pts=populationChange<=-10?15:populationChange<0?10:3;score+=pts;if(populationChange<0)reasons.push("지역 인구 감소");}
         if(farmChange!=null){const pts=farmChange<=-10?10:farmChange<0?7:2;score+=pts;if(farmChange<0)reasons.push("농가 기반 축소");}
@@ -1327,15 +1327,15 @@ export default function App() {
             {tab === "merger" && (
               <div className="bento-stack fade-up">
                 <section className="insight-heading"><div><span className="eyebrow-dark">MERGER SCOUT / DATA-DRIVEN</span><h2>인근 생활권 기반 합병 후보 추천</h2><p>동일 시·군에 속한 조합을 우선 묶고 인구·농가 감소, 고령화, 수익성·건전성 및 규모 보완성을 종합 점수화합니다.</p></div><div className="insight-heading-meta">{fmtNumber(mergerCandidates.length)}개 후보 표시</div></section>
-                <div className="risk-disclaimer">추천 점수는 동일 시·군 여부(생활권 대리변수), 2020~2025 인구·농가 변화, 2025 고령화지수, 손익·ROA·NPL 및 자산 규모 보완성을 활용한 1차 스크리닝입니다. 좌표 기반 실제 거리·관할구역 중첩·조합원 의사·사업 실사·법률 요건은 미반영이며, 합병 적합성이나 추진 가능성을 확정하는 점수가 아닙니다.</div>
+                <div className="risk-disclaimer">추천 점수는 본점 주소로 보정한 동일 시·군 여부(생활권 대리변수), 2020~2025 인구·농가 변화, 2025 고령화지수, 손익·ROA·NPL 및 자산 규모 보완성을 활용한 1차 스크리닝입니다. 좌표 기반 실제 거리·관할구역 중첩·조합원 의사·사업 실사·법률 요건은 미반영이며, 합병 적합성이나 추진 가능성을 확정하는 점수가 아닙니다.</div>
                 <section className="insight-kpi-grid">
-                  <div className="insight-kpi"><span>1차 추천 후보 쌍</span><strong>{fmtNumber(mergerCandidates.filter(p=>!p.manual).length)}개</strong><small>동일 시·군 필드 기준</small></div>
+                  <div className="insight-kpi"><span>1차 추천 후보 쌍</span><strong>{fmtNumber(mergerCandidates.filter(p=>!p.manual).length)}개</strong><small>본점 주소 기반 시·군 분류</small></div>
                   <div className="insight-kpi"><span>표시 후보 합산 자산</span><strong>{fmtKrw(mergerCandidates.reduce((s,p)=>s+p.assets,0))}</strong><small>후보 쌍 단순 합계</small></div>
                   <div className="insight-kpi"><span>적자 포함 후보</span><strong>{fmtNumber(mergerCandidates.filter((p)=>(valueOf(p.a,"SQ005:A")??0)<0||(valueOf(p.b,"SQ005:A")??0)<0).length)}쌍</strong><small>한 곳 이상 적자</small></div>
                   <div className="insight-kpi"><span>추천 기준</span><strong>인구·재무 복합</strong><small>생활권·인구·농가·건전성</small></div>
                 </section>
                 <section className="panel"><div className="panel-head"><div><h2>합병 후보 페어</h2><p>후보를 선택하면 두 조합의 재무 비교와 가상 합병 결과를 확인할 수 있습니다.</p></div></div>
-                  <div className="candidate-grid">{mergerCandidates.map((p,i)=><div className="candidate-card" key={p.a.finance_cd+"-"+p.b.finance_cd}><div className="candidate-top"><span>{p.manual ? "직접 추가 후보" : `추천 ${i+1}`}</span><strong>{p.manual ? "수동 등록" : `${p.score}점 / 100점`}</strong></div><div className="candidate-pair"><button onClick={()=>openDetail(p.a.finance_cd)}>{p.a.finance_nm}</button><span>+</span><button onClick={()=>openDetail(p.b.finance_cd)}>{p.b.finance_nm}</button></div><div className="candidate-meta">{p.region} · {p.city} · 합산 자산 {fmtKrw(p.assets)} · 순이익 {fmtKrw(p.ni)}</div><div className="candidate-reasons">{p.reasons.map(reason=><span key={reason}>{reason}</span>)}</div><div className="candidate-demographics"><span>인구 증감 <b>{p.populationChange==null?"자료 없음":fmtPercent(p.populationChange,1)}</b></span><span>농가 증감 <b>{p.farmChange==null?"자료 없음":fmtPercent(p.farmChange,1)}</b></span><span>평균 NPL <b>{fmtPercent(p.avgNpl,2)}</b></span></div><button className="btn btn-primary candidate-action" onClick={()=>{setMergerLeft(p.a.finance_cd);setMergerRight(p.b.finance_cd);document.getElementById("merger-simulator")?.scrollIntoView({behavior:"smooth",block:"start"});}}>이 조합으로 시뮬레이션 <span>↓</span></button></div>)}
+                  <div className="candidate-grid">{mergerCandidates.map((p,i)=><div className="candidate-card" key={p.a.finance_cd+"-"+p.b.finance_cd}><div className="candidate-top"><span>{p.manual ? "직접 추가 후보" : `추천 ${i+1}`}</span><strong>{p.manual ? "수동 등록" : `${p.score}점 / 100점`}</strong></div><div className="candidate-pair"><button onClick={()=>openDetail(p.a.finance_cd)}>{p.a.finance_nm}</button><span>+</span><button onClick={()=>openDetail(p.b.finance_cd)}>{p.b.finance_nm}</button></div><div className="candidate-meta">{p.region} · {p.city} · 합산 자산 {fmtKrw(p.assets)} · 순이익 {fmtKrw(p.ni)}</div><div className="candidate-meta">본점 주소 · {p.a.address || "주소 미수집"} ↔ {p.b.address || "주소 미수집"}</div><div className="candidate-reasons">{p.reasons.map(reason=><span key={reason}>{reason}</span>)}</div><div className="candidate-demographics"><span>인구 증감 <b>{p.populationChange==null?"자료 없음":fmtPercent(p.populationChange,1)}</b></span><span>농가 증감 <b>{p.farmChange==null?"자료 없음":fmtPercent(p.farmChange,1)}</b></span><span>평균 NPL <b>{fmtPercent(p.avgNpl,2)}</b></span></div><button className="btn btn-primary candidate-action" onClick={()=>{setMergerLeft(p.a.finance_cd);setMergerRight(p.b.finance_cd);document.getElementById("merger-simulator")?.scrollIntoView({behavior:"smooth",block:"start"});}}>이 조합으로 시뮬레이션 <span>↓</span></button></div>)}
                   {mergerCandidates.length===0&&<div className="empty">현재 데이터에서 비교 가능한 후보 쌍을 찾지 못했습니다. 아래 시뮬레이터에서 농협을 직접 선택할 수 있습니다.</div>}</div>
                 </section>
                 <section className="panel merger-simulator-panel" id="merger-simulator">
