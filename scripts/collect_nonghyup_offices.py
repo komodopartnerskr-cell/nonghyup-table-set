@@ -160,10 +160,11 @@ def main():
         for row in rows:
             key = (norm_name(row["office_name"]), row["address"])
             records[key] = row
-        for nxt in discover_next_urls(html, url):
+        next_urls = discover_next_urls(html, url)
+        for nxt in sorted(next_urls):
             if nxt not in seen_urls:
                 queue.append(nxt)
-        print(f"[PAGE] {len(seen_urls)}페이지 / 누적 사무소 행 {len(records)}")
+        print(f"[PAGE] {len(seen_urls)}페이지 / 현재 페이지 추출 {len(rows)}행 / 누적 사무소 행 {len(records)} / 다음 링크 {len(next_urls)}개")
         time.sleep(0.25)
 
     matched, review = [], []
@@ -191,7 +192,7 @@ def main():
 
     matched.sort(key=lambda x: x["finance_nm"])
     with (OUT_DIR / "nonghyup_head_offices.csv").open("w", newline="", encoding="utf-8-sig") as f:
-        w = csv.DictWriter(f, fieldnames=["finance_cd","finance_nm","office_name","address","phone","location_source"])
+        w = csv.DictWriter(f, fieldnames=["finance_cd","finance_nm","existing_address","office_name","address","phone","location_source"])
         w.writeheader(); w.writerows(matched)
     (OUT_DIR / "unmatched_institutions.json").write_text(json.dumps(review, ensure_ascii=False, indent=2), encoding="utf-8")
 
