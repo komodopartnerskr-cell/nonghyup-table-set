@@ -117,22 +117,29 @@ def discover_next_urls(html: str, current: str):
     return urls
 
 def load_institutions():
+    # Read the live institution master from D1 API. Do not depend on optional
+    # regional artifact files, which may not exist in the default checkout.
+    url = API + "/api/db?kind=institutions&limit=10000"
+    req = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        payload = json.loads(r.read().decode("utf-8"))
+    rows = payload.get("data") or []
     by_name = {}
-    for p in ARTIFACT_DIR.glob("*/nonghyup_candidates_review.json"):
-        try:
-            for x in json.loads(p.read_text(encoding="utf-8")):
-                cd, name = x.get("finance_cd"), clean(x.get("finance_nm", ""))
-                if cd and name:
-                    by_name[norm_name(name)] = {"finance_cd": cd, "finance_nm": name}
-        except Exception as e:
-            print(f"[WARN] {p}: {e}")
+    for x in rows:
+        cd, name = x.get("finance_cd"), clean(x.get("finance_nm", ""))
+        if cd and name:
+            by_name[norm_name(name)] = {
+                "finance_cd": cd,
+                "finance_nm": name,
+                "existing_address": clean(x.get("address", "")),
+            }
     if not by_name:
-        raise RuntimeError("artifacts/*/nonghyup_candidates_review.json에서 FISIS 농협 목록을 찾지 못했습니다.")
+        raise RuntimeError("D1 /api/db에서 FISIS 기관 목록을 가져오지 못했습니다.")
     return by_name
 
 def main():
     by_name = load_institutions()
-    print(f"[INFO] FISIS 기관명 {len(by_name)}개 로드")
+    print(f"[INFO] D1 기관명 {len(by_name)}개 로드")
     queue = deque([START_URL])
     seen_urls, records = set(), {}
     while queue and len(seen_urls) < 80:
