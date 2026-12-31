@@ -208,6 +208,8 @@ export default function App() {
   const [q, setQ] = useState("");
   const [sortBy, setSortBy] = useState<SortKey>("assets");
   const [page, setPage] = useState(0);
+  const [directoryRegion, setDirectoryRegion] = useState("");
+  const [directoryCity, setDirectoryCity] = useState("");
 
   const [kpiModal, setKpiModal] = useState<KpiKey | null>(null);
   const [compare, setCompare] = useState<Set<string>>(new Set());
@@ -320,6 +322,51 @@ export default function App() {
   }, [data, region, quickFilter, q, sortBy]);
 
   useEffect(() => { setPage(0); }, [region, quickFilter, q, sortBy]);
+
+  const directoryRegions = useMemo(() => {
+    if (!data) return [];
+    return VALID_REGIONS.map((name) => ({
+      name,
+      count: data.institutions.filter((r) => normalizeRegion(r.region_name, r.city_name) === name).length,
+    })).filter((item) => item.count > 0);
+  }, [data]);
+
+  const directoryCities = useMemo(() => {
+    if (!data || !directoryRegion) return [];
+    const counts = new Map<string, number>();
+    data.institutions.forEach((r) => {
+      if (normalizeRegion(r.region_name, r.city_name) !== directoryRegion) return;
+      const city = (r.city_name || addressLocality(r.address) || "").trim();
+      if (city) counts.set(city, (counts.get(city) ?? 0) + 1);
+    });
+    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], "ko")).map(([name, count]) => ({ name, count }));
+  }, [data, directoryRegion]);
+
+  const directoryFiltered = useMemo(() => {
+    if (!data || !directoryRegion) return [];
+    return data.institutions.filter((r) => {
+      if (normalizeRegion(r.region_name, r.city_name) !== directoryRegion) return false;
+      const city = (r.city_name || addressLocality(r.address) || "").trim();
+      if (directoryCity && city !== directoryCity) return false;
+      if (q.trim() && !r.finance_nm.includes(q.trim()) && !r.finance_cd.includes(q.trim())) return false;
+      if (quickFilter === "LOSS" && (valueOf(r, "SQ005:A") ?? 0) >= 0) return false;
+      if (quickFilter === "HIGH_DEBT" && (calcLiabilityRatio(r) ?? 0) < 1500) return false;
+      if (quickFilter === "MEGA" && toEok(valueOf(r, "SQ003:A")) < 10_000) return false;
+      if (quickFilter === "HIGH_LDR" && (valueOf(r, "SQ009:C") ?? 0) < 100) return false;
+      return true;
+    }).sort((a, b) => {
+      if (sortBy === "name") return a.finance_nm.localeCompare(b.finance_nm, "ko");
+      if (sortBy === "assets") return (valueOf(b, "SQ003:A") ?? 0) - (valueOf(a, "SQ003:A") ?? 0);
+      if (sortBy === "netIncome") return (valueOf(b, "SQ005:A") ?? 0) - (valueOf(a, "SQ005:A") ?? 0);
+      if (sortBy === "npl") return (valueOf(b, "SQ007:C") ?? -1) - (valueOf(a, "SQ007:C") ?? -1);
+      if (sortBy === "ldr") return (valueOf(b, "SQ009:C") ?? -1) - (valueOf(a, "SQ009:C") ?? -1);
+      return (calcLiabilityRatio(b) ?? 0) - (calcLiabilityRatio(a) ?? 0);
+    });
+  }, [data, directoryRegion, directoryCity, q, quickFilter, sortBy]);
+
+  const directoryTotalPages = Math.max(1, Math.ceil(directoryFiltered.length / PAGE_SIZE));
+  const directorySafePage = Math.min(page, directoryTotalPages - 1);
+  const directoryPaged = directoryFiltered.slice(directorySafePage * PAGE_SIZE, (directorySafePage + 1) * PAGE_SIZE);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
@@ -1423,73 +1470,37 @@ export default function App() {
 
             {tab === "directory" && (
               <section className="directory-section fade-up">
-                <div className="panel filter-bar-wrap">
-                  <div className="filter-bar">
-                    <div className="filter-group">
-                      <label className="filter-label">지역</label>
-                      <select className="select" value={region} onChange={(e) => setRegion(e.target.value)}>
-                        <option value="ALL">전체</option>
-                        {VALID_REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-                      </select>
-                    </div>
-                    <div className="filter-group" style={{ flex: 1, minWidth: 200 }}>
-                      <label className="filter-label">검색</label>
-                      <input className="input" type="search" placeholder="농협 이름 또는 코드" value={q} onChange={(e) => setQ(e.target.value)} />
-                    </div>
-                    <div className="filter-group">
-                      <label className="filter-label">정렬</label>
-                      <select className="select" value={sortBy} onChange={(e) => setSortBy(e.target.value as SortKey)}>
-                        <option value="assets">자산 규모순</option>
-                        <option value="liabilityRatio">부채비율순</option>
-                        <option value="netIncome">당기순이익순</option>
-                        <option value="npl">고정이하여신비율순</option>
-                        <option value="ldr">예대율순</option>
-                        <option value="name">이름순</option>
-                      </select>
-                    </div>
-                    <button className="btn btn-secondary" onClick={exportCsv}>CSV 다운로드</button>
-                    <div className="filter-count">{fmtNumber(filtered.length)}개</div>
+                <div className="directory-explorer panel">
+                  <div className="directory-explorer-head">
+                    <div><span className="eyebrow-dark">FIND YOUR COOPERATIVE</span><h2>지역농협 찾기</h2><p>영화관 좌석을 고르듯 시·도를 선택하고, 시·군·구를 좁힌 뒤 원하는 농협을 선택하세요.</p></div>
+                    <div className="directory-step-count"><b>{directoryRegion ? directoryCity ? "03" : "02" : "01"}</b><span>/ 03 단계</span></div>
                   </div>
-                  <div className="quick-chips">
-                    {([["ALL", "전체"], ["LOSS", "적자"], ["HIGH_DEBT", "부채비율 1,500%+"], ["MEGA", "초대형 (1조+)"], ["HIGH_LDR", "예대율 100%+"]] as [QuickFilter, string][]).map(([key, label]) => (
-                      <button key={key} className={`quick-chip ${quickFilter === key ? "active" : ""}`} onClick={() => setQuickFilter(key)}>{label}</button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="panel table-card">
-                  <div className="table-scroll">
-                    <table className="table">
-                      <thead><tr><th style={{ width: 44 }} /><th>농협</th><th>지역</th><th>본점 주소</th><th className="num">자산총계</th><th className="num">부채총계</th><th className="num">자본총계</th><th className="num">부채비율</th><th className="num">당기순이익</th><th className="num">NPL</th></tr></thead>
-                      <tbody>
-                        {paged.map((row) => (
-                          <tr key={row.finance_cd} onClick={() => openDetail(row.finance_cd)}>
-                            <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={compare.has(row.finance_cd)} onChange={() => toggleCompare(row.finance_cd)} aria-label="비교 선택" /></td>
-                            <td><div className="inst-name">{row.finance_nm}</div><div className="inst-code">{row.finance_cd}</div></td>
-                            <td>{normalizeRegion(row.region_name, row.city_name) ?? "—"}</td>
-                            <td style={{ minWidth: 220, maxWidth: 320, whiteSpace: "normal", color: row.address ? SW_INK_SOFT : "#A0AEC0" }}>{row.address || "주소 미수집"}</td>
-                            <td className="num">{fmtKrw(valueOf(row, "SQ003:A"))}</td>
-                            <td className="num">{fmtKrw(valueOf(row, "SQ004:A4"))}</td>
-                            <td className="num">{fmtKrw(valueOf(row, "SQ004:AA"))}</td>
-                            <td className="num">{fmtPercent(calcLiabilityRatio(row))}</td>
-                            <td className={`num ${(valueOf(row, "SQ005:A") ?? 0) < 0 ? "neg" : ""}`}>{fmtKrw(valueOf(row, "SQ005:A"))}</td>
-                            <td className="num">{fmtPercent(valueOf(row, "SQ007:C"), 2)}</td>
-                          </tr>
-                        ))}
-                        {paged.length === 0 && <tr><td colSpan={10} className="empty-cell">조건에 맞는 농협이 없습니다.</td></tr>}
-                      </tbody>
-                    </table>
-                  </div>
-                  {totalPages > 1 && (
-                    <div className="pagination">
-                      <button className="btn btn-ghost" disabled={safePage === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>이전</button>
-                      <span className="page-info">{fmtNumber(safePage + 1)} / {fmtNumber(totalPages)}</span>
-                      <button className="btn btn-ghost" disabled={safePage >= totalPages - 1} onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}>다음</button>
+                  <div className="directory-step">
+                    <div className="directory-step-title"><span>01</span><strong>시·도 선택</strong><small>전국 {fmtNumber(data.institutions.length)}개 조합</small></div>
+                    <div className="directory-region-grid">
+                      {directoryRegions.map((item) => <button type="button" key={item.name} className={directoryRegion === item.name ? "directory-choice active" : "directory-choice"} onClick={() => { setDirectoryRegion(item.name); setDirectoryCity(""); setPage(0); }}><strong>{item.name}</strong><span>{fmtNumber(item.count)}개 농협</span></button>)}
                     </div>
-                  )}
+                  </div>
+                  {directoryRegion && <div className="directory-step">
+                    <div className="directory-step-title"><span>02</span><strong>{directoryRegion} 시·군·구 선택</strong><small>{fmtNumber(directoryCities.reduce((sum,x)=>sum+x.count,0))}개 농협</small></div>
+                    <div className="directory-city-grid">
+                      <button type="button" className={!directoryCity ? "directory-city active" : "directory-city"} onClick={() => { setDirectoryCity(""); setPage(0); }}><strong>{directoryRegion} 전체</strong><span>{fmtNumber(directoryCities.reduce((sum,x)=>sum+x.count,0))}개</span></button>
+                      {directoryCities.map((item) => <button type="button" key={item.name} className={directoryCity === item.name ? "directory-city active" : "directory-city"} onClick={() => { setDirectoryCity(item.name); setPage(0); }}><strong>{item.name}</strong><span>{fmtNumber(item.count)}개</span></button>)}
+                    </div>
+                  </div>}
+                  {directoryRegion && <div className="directory-step directory-results-step">
+                    <div className="directory-step-title"><span>03</span><strong>농협 선택</strong><small>{fmtNumber(directoryFiltered.length)}개 검색 결과</small></div>
+                    <div className="directory-search-row"><input className="input" type="search" placeholder="농협명 또는 기관코드 검색" value={q} onChange={(e)=>{setQ(e.target.value);setPage(0);}}/><button className="btn btn-ghost" onClick={()=>{setDirectoryRegion("");setDirectoryCity("");setQ("");setQuickFilter("ALL");setPage(0);}}>처음부터</button></div>
+                    <div className="directory-institution-grid">
+                      {directoryPaged.map((row)=><button type="button" className="directory-institution" key={row.finance_cd} onClick={()=>openDetail(row.finance_cd)}><span className="directory-institution-mark">NH</span><span className="directory-institution-copy"><strong>{row.finance_nm}</strong><small>{row.city_name || directoryRegion} · 기관코드 {row.finance_cd}</small></span><span className="directory-institution-arrow">›</span></button>)}
+                      {directoryPaged.length===0 && <div className="empty">조건에 맞는 농협이 없습니다.</div>}
+                    </div>
+                    {directoryTotalPages > 1 && <div className="pagination"><button className="btn btn-ghost" disabled={directorySafePage===0} onClick={()=>setPage(p=>Math.max(0,p-1))}>이전</button><span className="page-info">{fmtNumber(directorySafePage+1)} / {fmtNumber(directoryTotalPages)}</span><button className="btn btn-ghost" disabled={directorySafePage>=directoryTotalPages-1} onClick={()=>setPage(p=>Math.min(directoryTotalPages-1,p+1))}>다음</button></div>}
+                  </div>}
+                  {!directoryRegion && <div className="directory-empty-prompt"><span>지역을 선택하면 다음 단계가 열립니다.</span><b>시·도 → 시·군·구 → 농협</b></div>}
                 </div>
               </section>
-            )}
+            )}}
 
             <footer className="dash-footer">
               <span>NH INSIGHT · 지역농협 금융정보</span>
