@@ -683,13 +683,12 @@ export default function App() {
     return pairs.sort((a, b) => b.score - a.score).slice(0, 20);
   }, [data, regionalChange, regionalContext]);
 
-  const defaultSimulatorLeft = mergerCandidates[0]?.a.finance_cd || data?.institutions[0]?.finance_cd || "";
-  const simulatorLeft = mergerLeft || defaultSimulatorLeft;
-  const defaultSimulatorRight = mergerCandidates[0]?.b.finance_cd !== simulatorLeft
-    ? mergerCandidates[0]?.b.finance_cd || ""
-    : data?.institutions.find((r)=>r.finance_cd!==simulatorLeft)?.finance_cd || "";
-  const simulatorRight = mergerRight && mergerRight !== simulatorLeft ? mergerRight : defaultSimulatorRight;
-  const simulatorRows = data?.institutions.filter((r)=>r.finance_cd===simulatorLeft || r.finance_cd===simulatorRight) ?? [];
+  // 추천 페어와 시뮬레이터는 분리: 사용자가 직접 두 조합을 고르기 전에는 결과를 표시하지 않음.
+  const simulatorLeft = mergerLeft;
+  const simulatorRight = mergerRight;
+  const simulatorRows = simulatorLeft && simulatorRight && simulatorLeft !== simulatorRight
+    ? (data?.institutions.filter((r)=>r.finance_cd===simulatorLeft || r.finance_cd===simulatorRight) ?? [])
+    : [];
 
   const structureStats = useMemo(() => {
     if (!summary) return [];
@@ -1390,7 +1389,7 @@ export default function App() {
 
             {tab === "merger" && (
               <div className="bento-stack fade-up">
-                <section className="insight-heading"><div><span className="eyebrow-dark">MERGER SCOUT / DATA-DRIVEN</span><h2>인근 생활권 기반 합병 후보 추천</h2><p>동일 시·군 생활권에서 건전 조합과 경영개선 필요 조합의 상호보완 가능성을 중심으로 추천합니다.</p></div><div className="insight-heading-meta">{fmtNumber(mergerCandidates.length)}개 후보 표시</div></section>
+                <section className="insight-heading"><div><span className="eyebrow-dark">MERGER SCOUT / DATA-DRIVEN</span><h2>인근 생활권 기반 합병 후보 추천 TOP 20</h2><p>동일 시·군 생활권에서 건전 조합과 경영개선 필요 조합의 상호보완 가능성을 중심으로 최대 20개 페어를 추천합니다.</p></div><div className="insight-heading-meta">{fmtNumber(mergerCandidates.length)}개 후보 표시</div></section>
                 <div className="risk-disclaimer">추천 점수는 본점 주소로 보정한 동일 시·군 여부(생활권 대리변수), 2020~2025 인구·농가 변화, 2025 고령화지수, 손익·ROA·NPL 및 자산 규모 보완성을 활용한 1차 스크리닝입니다. 좌표 기반 실제 거리·관할구역 중첩·조합원 의사·사업 실사·법률 요건은 미반영이며, 합병 적합성이나 추진 가능성을 확정하는 점수가 아닙니다.</div>
                 <section className="insight-kpi-grid">
                   <div className="insight-kpi"><span>1차 추천 후보 쌍</span><strong>{fmtNumber(mergerCandidates.filter(p=>!p.manual).length)}개</strong><small>본점 주소 기반 시·군 분류</small></div>
@@ -1403,7 +1402,7 @@ export default function App() {
                   {mergerCandidates.length===0&&<div className="empty">현재 데이터에서 비교 가능한 추천 후보 페어가 없습니다.</div>}</div>
                 </section>
                 <section className="panel merger-simulator-panel" id="merger-simulator">
-                  <div className="panel-head"><div><span className="eyebrow-dark">CUSTOM MERGER SCENARIO</span><h2>원하는 농협으로 합병 시뮬레이터</h2><p>추천 여부와 관계없이 전국 농협을 직접 선택해 통합 후 재무구조와 시너지 가정을 분석합니다.</p></div></div>
+                  <div className="panel-head"><div><span className="eyebrow-dark">CUSTOM MERGER SCENARIO</span><h2>직접 선택형 합병 시뮬레이터</h2><p>위 추천 페어와 별개로 본인이 전국 농협 두 곳을 직접 선택해 통합 후 재무구조와 시너지 가정을 확인할 수 있습니다.</p></div></div>
                   <div className="merger-simulator-selectors">
                     <label>존속·통합 대상 A<select value={simulatorLeft} onChange={(e)=>setMergerLeft(e.target.value)}>
                       {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name,r.city_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
@@ -1414,7 +1413,7 @@ export default function App() {
                     </select></label>
                     <button className="btn btn-secondary" onClick={()=>{setMergerLeft("");setMergerRight("");}}>선택 초기화</button>
                   </div>
-                  {simulatorRows.length>=2 ? <MergerContent rows={simulatorRows} allRows={data?.institutions ?? []}/> : <div className="merger-empty-state">서로 다른 농협 두 곳을 선택하면 합병 시뮬레이션이 표시됩니다.</div>}
+                  {simulatorRows.length>=2 ? <MergerContent rows={simulatorRows} allRows={data?.institutions ?? []}/> : <div className="merger-empty-state">위에서 서로 다른 농협 두 곳을 직접 선택하면 합병 시뮬레이션이 표시됩니다.</div> }
                 </section>
               </div>
             )}
