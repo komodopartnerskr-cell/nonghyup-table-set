@@ -25,8 +25,8 @@ jobs:
 
       - name: Collect official Nonghyup office addresses and sync to D1
         env:
-          API_BASE_URL: \${{ secrets.API_BASE_URL }}
-          IMPORT_TOKEN: \${{ secrets.IMPORT_TOKEN }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          IMPORT_TOKEN: ${{ secrets.IMPORT_TOKEN }}
         run: python scripts/collect_nonghyup_offices.py
 
       - name: Upload collection report
