@@ -1500,7 +1500,7 @@ export default function App() {
                   {!directoryRegion && <div className="directory-empty-prompt"><span>지역을 선택하면 다음 단계가 열립니다.</span><b>시·도 → 시·군·구 → 농협</b></div>}
                 </div>
               </section>
-            )}}
+            )}
 
             <footer className="dash-footer">
               <span>NH INSIGHT · 지역농협 금융정보</span>
