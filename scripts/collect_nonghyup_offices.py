@@ -201,7 +201,7 @@ def main():
             "region_name": targets[0].get("region_name"), "city_name": targets[0].get("city_name"),
         })
 
-    fields = ["finance_cd", "finance_nm", "address", "office_name", "phone", "location_source"]
+    fields = ["finance_cd", "finance_nm", "address", "office_name", "phone", "location_source", "sector_cd", "sector_nm", "region_name", "city_name"]
     with (OUT / "verified_missing_addresses.csv").open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=fields); writer.writeheader(); writer.writerows(accepted)
     (OUT / "address_review.json").write_text(json.dumps(review, ensure_ascii=False, indent=2), encoding="utf-8")
