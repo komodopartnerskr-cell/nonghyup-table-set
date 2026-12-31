@@ -5642,3 +5642,64 @@ button { -webkit-tap-highlight-color:transparent; }
     padding-bottom: 15px !important;
   }
 }
+
+
+/* Directory: compact filters with the familiar full institution list. */
+.directory-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(150px, .8fr) minmax(160px, .9fr) minmax(220px, 1.4fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e7eeea;
+  border-radius: 12px;
+  background: #fbfdfc;
+}
+.directory-filter-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.directory-filter-field > span {
+  color:#617268;
+  font-size:11px;
+  font-weight:700;
+}
+.directory-filter-field select,
+.directory-filter-field input {
+  width:100%;
+  height:40px;
+  min-width:0;
+  padding:0 11px;
+  border:1px solid #dfe8e2;
+  border-radius:8px;
+  background:#fff;
+  color:#243b30;
+  font:inherit;
+  font-size:13px;
+}
+.directory-filter-field select:disabled { color:#9aa69f; background:#f3f6f4; }
+.directory-reset { height:40px; white-space:nowrap; }
+.directory-total-count {
+  display:flex;
+  align-items:baseline;
+  gap:5px;
+  padding:7px 12px;
+  border:1px solid #e5eee8;
+  border-radius:9px;
+  background:#f7faf8;
+  white-space:nowrap;
+}
+.directory-total-count strong { color:#176b50; font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; }
+.directory-total-count span { color:#718078; font-size:11px; }
+.directory-list-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:2px 0 -8px;
+}
+.directory-list-heading strong { color:#243b30; font-size:14px; }
+.directory-list-heading span { color:#849188; font-size:11px; }
+@media (max-width: 720px) {
+  .directory-filter-bar { grid-template-columns:1fr 1fr; gap:9px; padding:12px; }
+  .directory-search-field { grid-column:1 / -1; }
+  .directory-reset { width:100%; }
+  .directory-list-heading { align-items:flex-start; flex-direction:column; gap:2px; }
+}
