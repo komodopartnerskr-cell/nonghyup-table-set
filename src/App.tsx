@@ -748,8 +748,8 @@ export default function App() {
             )}
 
             {tab === "overview" && (
-              <section className="panel regional-intelligence-panel">
-                <div className="panel-head"><div><h2>지역 기반 영업환경 변화</h2><p>SGIS 2020년 대비 2025년 인구·농가 변화 · 시도 단위 합산</p></div><span className="method-tag">SGIS CENSUS</span></div>
+              <section className="panel regional-intelligence-panel population-dashboard">
+                <div className="panel-head"><div><span className="eyebrow-dark">REGIONAL DEMOGRAPHICS</span><h2>지역 인구·농업 기반 데이터</h2><p>인구 규모와 변화 방향, 고령화 및 농업 기반을 한 화면에서 비교합니다.</p></div><span className="method-tag">SGIS · 2020–2025</span></div>
                 {regionalContextError ? <div className="empty">지역 통계 조회 오류: {regionalContextError}</div> : regionalChange.length===0 ? <div className="empty">SGIS 지역 통계가 없습니다. D1 적재 상태를 확인해 주세요.</div> : <>
                   <div className="regional-intel-kpis">
                     <div><span>분석 지역</span><strong>{regionalChange.length}개 시도</strong></div>
