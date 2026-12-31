@@ -5886,3 +5886,35 @@ button { -webkit-tap-highlight-color:transparent; }
   .cinema-region-kpis strong {font-size:15px}
   .cinema-region-summary-head {flex-direction:column}
 }
+
+
+/* Keep the two-column regional KPI modal table inside the dialog width. */
+.dialog .kpi-modal-table {
+  display:table!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  table-layout:fixed!important;
+}
+.dialog .kpi-modal-table th,
+.dialog .kpi-modal-table td {
+  padding:10px 12px!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere;
+}
+.dialog .kpi-modal-table th:first-child,
+.dialog .kpi-modal-table td:first-child {width:58%;text-align:left}
+.dialog .kpi-modal-table th:last-child,
+.dialog .kpi-modal-table td:last-child {width:42%;text-align:right}
+.dialog .kpi-modal-table td:last-child {font-variant-numeric:tabular-nums}
+@media(max-width:760px) {
+  .dialog .kpi-modal-table {
+    min-width:0!important;
+    width:100%!important;
+  }
+  .dialog .kpi-modal-table th,
+  .dialog .kpi-modal-table td {
+    padding:9px 8px!important;
+    font-size:11px!important;
+  }
+}
