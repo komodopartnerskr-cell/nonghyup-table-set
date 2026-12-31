@@ -1395,7 +1395,7 @@ export default function App() {
                 <section className="insight-heading"><div><span className="eyebrow-dark">MERGER SCOUT / DATA-DRIVEN</span><h2>인근 생활권 기반 합병 후보 추천 TOP 20</h2><p>동일 시·군 생활권에서 건전 조합과 경영개선 필요 조합의 상호보완 가능성을 중심으로 최대 20개 페어를 추천합니다.</p></div><div className="insight-heading-meta">{fmtNumber(mergerCandidates.length)}개 후보 표시</div></section>
                 <div className="risk-disclaimer">추천 점수는 본점 주소로 보정한 동일 시·군 여부(생활권 대리변수), 2020~2025 인구·농가 변화, 2025 고령화지수, 손익·ROA·NPL 및 자산 규모 보완성을 활용한 1차 스크리닝입니다. 좌표 기반 실제 거리·관할구역 중첩·조합원 의사·사업 실사·법률 요건은 미반영이며, 합병 적합성이나 추진 가능성을 확정하는 점수가 아닙니다.</div>
                 <section className="insight-kpi-grid">
-                  <div className="insight-kpi"><span>1차 추천 후보 쌍</span><strong>{fmtNumber(mergerCandidates.filter(p=>!p.manual).length)}개</strong><small>본점 주소 기반 시·군 분류</small></div>
+                  <div className="insight-kpi"><span>1차 추천 후보 쌍</span><strong>{fmtNumber(mergerCandidates.length)}개</strong><small>본점 주소 기반 시·군 분류</small></div>
                   <div className="insight-kpi"><span>표시 후보 합산 자산</span><strong>{fmtKrw(mergerCandidates.reduce((s,p)=>s+p.assets,0))}</strong><small>후보 쌍 단순 합계</small></div>
                   <div className="insight-kpi"><span>적자 포함 후보</span><strong>{fmtNumber(mergerCandidates.filter((p)=>(valueOf(p.a,"SQ005:A")??0)<0||(valueOf(p.b,"SQ005:A")??0)<0).length)}쌍</strong><small>한 곳 이상 적자</small></div>
                   <div className="insight-kpi"><span>추천 기준</span><strong>인구·재무 복합</strong><small>생활권·인구·농가·건전성</small></div>
