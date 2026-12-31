@@ -5703,3 +5703,49 @@ button { -webkit-tap-highlight-color:transparent; }
   .directory-reset { width:100%; }
   .directory-list-heading { align-items:flex-start; flex-direction:column; gap:2px; }
 }
+
+
+/* Detail panel final layout fix: keep identity header in the same scroll column. */
+.detail-sheet {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  padding: max(20px, env(safe-area-inset-top)) 24px 24px !important;
+}
+.detail-sheet-topbar {
+  position: relative !important;
+  inset: auto !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  min-height: 0 !important;
+  margin: 0 0 20px !important;
+  padding: 0 0 16px !important;
+  box-sizing: border-box !important;
+  background: #fff !important;
+  border-bottom: 1px solid #e1e9e5 !important;
+  box-shadow: none !important;
+}
+.detail-sheet-topbar .detail-sheet-heading {
+  min-width: 0 !important;
+  width: auto !important;
+  padding: 0 !important;
+}
+.detail-sheet-topbar .detail-sheet-close {
+  flex: 0 0 36px !important;
+  position: static !important;
+  margin: 0 !important;
+}
+@media (max-width: 720px) {
+  .detail-sheet {
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    padding: max(18px, env(safe-area-inset-top)) 16px 18px !important;
+    border-radius: 0 !important;
+  }
+  .detail-sheet-topbar {
+    width: 100% !important;
+    margin: 0 0 16px !important;
+    padding: 0 0 14px !important;
+  }
+}
