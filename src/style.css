@@ -5210,3 +5210,44 @@ button { -webkit-tap-highlight-color:transparent; }
   .detail-institution-meta { padding: 13px 14px; }
   .detail-institution-name { font-size: 16px; }
 }
+
+
+/* Keep selected institution identity visible in the detail sheet header */
+.detail-sheet-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 3px;
+}
+.detail-sheet-heading .sheet-title {
+  display: block !important;
+  visibility: visible !important;
+  color: #102A43 !important;
+  font-size: 19px !important;
+  line-height: 1.35;
+  font-weight: 800 !important;
+  overflow-wrap: anywhere;
+}
+.detail-sheet-heading .sheet-sub {
+  display: block !important;
+  visibility: visible !important;
+  color: #526477 !important;
+}
+.detail-sheet-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+  padding: 4px 9px;
+  border: 1px solid #D7E3EF;
+  border-radius: 7px;
+  background: #F3F8FC;
+  color: #526477;
+  font-size: 11px;
+}
+.detail-sheet-code strong {
+  color: #123B5D;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
