@@ -31,9 +31,27 @@ def clean(s):
 def norm_name(s):
     s = clean(s)
     s = re.sub(r"\([^)]*\)", "", s)
+    s = s.replace("농업협동조합", "농협").replace("축산업협동조합", "축협")
     s = re.sub(r"\s+", "", s)
     s = re.sub(r"(본점|본소|본부)$", "", s)
     return re.sub(r"[^0-9A-Za-z가-힣]", "", s)
+
+REGION_ALIASES = {
+    "서울": ["서울특별시"], "부산": ["부산광역시"], "대구": ["대구광역시"],
+    "인천": ["인천광역시"], "광주": ["광주광역시"], "대전": ["대전광역시"],
+    "울산": ["울산광역시"], "세종": ["세종특별자치시"],
+    "경기": ["경기도"], "강원": ["강원특별자치도", "강원도"],
+    "충북": ["충청북도"], "충남": ["충청남도"],
+    "전북": ["전북특별자치도", "전라북도"], "전남": ["전라남도"],
+    "경북": ["경상북도"], "경남": ["경상남도"],
+    "제주": ["제주특별자치도", "제주도"],
+}
+
+def address_matches_region(address, region):
+    region = clean(region)
+    if region not in REGION_ALIASES:
+        return None
+    return any(address.startswith(prefix) for prefix in REGION_ALIASES[region])
 
 def request_html(url, form=None, attempts=8):
     last = None
@@ -173,33 +191,51 @@ def main():
         sources_by_name[norm_name(row["office_name"])].append(row)
 
     accepted, review = [], []
+    # Resolve same-name institutions with D1 province metadata before flagging ambiguity.
     for key, targets in targets_by_name.items():
         source_rows = sources_by_name.get(key, [])
-        unique_addresses = {x["address"] for x in source_rows}
-        if len(targets) != 1:
-            for target in targets:
-                review.append({**target, "reason": "동일 정규화 기관명이 D1에 복수 존재"})
-            continue
         if not source_rows:
-            review.append({**targets[0], "reason": "공식 주소목록 정확한 기관명 매칭 없음"})
+            for target in targets:
+                review.append({**target, "reason": "공식 주소목록 정확한 기관명 매칭 없음"})
             continue
-        if len(unique_addresses) > 1:
-            main_rows = [x for x in source_rows if re.search(r"(본점|본소|본부)", x["office_name"])]
-            main_addresses = {x["address"] for x in main_rows}
-            if len(main_addresses) == 1:
-                chosen = next(x for x in main_rows if x["address"] in main_addresses)
-            else:
-                review.append({**targets[0], "reason": "동일 기관명에 복수 주소 존재", "candidate_addresses": sorted(unique_addresses)})
+
+        # Closed institutions must not inherit a current cooperative's address.
+        active_targets = [t for t in targets if "[폐]" not in t["finance_nm"]]
+        closed_targets = [t for t in targets if "[폐]" in t["finance_nm"]]
+        for target in closed_targets:
+            review.append({**target, "reason": "폐쇄 표시 기관: 현행 주소 자동 연결 제외"})
+
+        for target in active_targets:
+            region = clean(target.get("region_name"))
+            regional_sources = [x for x in source_rows if address_matches_region(x["address"], region) is True]
+            region_known = region in REGION_ALIASES
+            candidates = regional_sources if region_known else source_rows
+            unique_addresses = sorted({x["address"] for x in candidates})
+
+            if not candidates:
+                review.append({**target, "reason": "기관명은 일치하지만 D1 지역과 공식 주소 지역이 불일치 또는 후보 없음",
+                               "candidate_addresses": sorted({x["address"] for x in source_rows})})
                 continue
-        else:
-            chosen = source_rows[0]
-        accepted.append({
-            "finance_cd": targets[0]["finance_cd"], "finance_nm": targets[0]["finance_nm"],
-            "address": chosen["address"], "office_name": chosen["office_name"],
-            "phone": chosen["phone"], "location_source": "NH_OFFICIAL_NHINFO",
-            "sector_cd": targets[0].get("sector_cd"), "sector_nm": targets[0].get("sector_nm"),
-            "region_name": targets[0].get("region_name"), "city_name": targets[0].get("city_name"),
-        })
+
+            if len(unique_addresses) > 1:
+                main_rows = [x for x in candidates if re.search(r"(본점|본소|본부)", x["office_name"])]
+                main_addresses = {x["address"] for x in main_rows}
+                if len(main_addresses) == 1:
+                    chosen = next(x for x in main_rows if x["address"] in main_addresses)
+                else:
+                    review.append({**target, "reason": "동일 지역 내 복수 주소 존재",
+                                   "candidate_addresses": unique_addresses})
+                    continue
+            else:
+                chosen = next(x for x in candidates if x["address"] == unique_addresses[0])
+
+            accepted.append({
+                "finance_cd": target["finance_cd"], "finance_nm": target["finance_nm"],
+                "address": chosen["address"], "office_name": chosen["office_name"],
+                "phone": chosen["phone"], "location_source": "NH_OFFICIAL_NHINFO",
+                "sector_cd": target.get("sector_cd"), "sector_nm": target.get("sector_nm"),
+                "region_name": target.get("region_name"), "city_name": target.get("city_name"),
+            })
 
     fields = ["finance_cd", "finance_nm", "address", "office_name", "phone", "location_source", "sector_cd", "sector_nm", "region_name", "city_name"]
     with (OUT / "verified_missing_addresses.csv").open("w", newline="", encoding="utf-8-sig") as f:
