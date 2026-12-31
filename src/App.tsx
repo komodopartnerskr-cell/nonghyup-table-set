@@ -1549,14 +1549,14 @@ export default function App() {
       {detailCd && createPortal(
         <div className="overlay detail-overlay fade-in" onClick={() => { setDetailCd(null); setDetail(null); setDetailError(null); }}>
           <div className="sheet slide-left detail-sheet" role="dialog" aria-modal="true" aria-label="농협 상세정보" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-header detail-sheet-header">
+            <div className="detail-sheet-topbar">
               <div className="detail-sheet-heading">
                 <div className="detail-sheet-eyebrow">NH INSIGHT · INSTITUTION PROFILE</div>
-                <div className="sheet-title">{detail?.institution?.finance_nm ?? data?.institutions.find((r) => r.finance_cd === detailCd)?.finance_nm ?? "농협 상세정보"}</div>
-                <div className="sheet-sub">{detail?.institution?.region_name ?? data?.institutions.find((r) => r.finance_cd === detailCd)?.region_name ?? ""}{(detail?.institution?.city_name ?? data?.institutions.find((r) => r.finance_cd === detailCd)?.city_name) ? ` · ${detail?.institution?.city_name ?? data?.institutions.find((r) => r.finance_cd === detailCd)?.city_name}` : ""}</div>
+                <div className="detail-sheet-name">{detail?.institution?.finance_nm || data?.institutions.find((r) => r.finance_cd === detailCd)?.finance_nm || "선택한 농협"}</div>
+                <div className="detail-sheet-location">{[detail?.institution?.region_name ?? data?.institutions.find((r) => r.finance_cd === detailCd)?.region_name, detail?.institution?.city_name ?? data?.institutions.find((r) => r.finance_cd === detailCd)?.city_name].filter(Boolean).join(" · ")}</div>
                 <div className="detail-sheet-code"><span>기관코드</span><strong>{detailCd}</strong></div>
               </div>
-              <button className="icon-btn" aria-label="상세정보 닫기" onClick={() => { setDetailCd(null); setDetail(null); setDetailError(null); }}>✕</button>
+              <button className="detail-sheet-close" aria-label="상세정보 닫기" onClick={() => { setDetailCd(null); setDetail(null); setDetailError(null); }}>✕</button>
             </div>
             {detailLoading && <div className="detail-loading"><div className="loader" /></div>}
             {detailError && <div className="error-banner">{detailError}</div>}
