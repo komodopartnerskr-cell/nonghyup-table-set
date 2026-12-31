@@ -1292,28 +1292,28 @@ export default function App() {
                   <div className="insight-kpi"><span>적자 포함 후보</span><strong>{fmtNumber(mergerCandidates.filter((p)=>(valueOf(p.a,"SQ005:A")??0)<0||(valueOf(p.b,"SQ005:A")??0)<0).length)}쌍</strong><small>한 곳 이상 적자</small></div>
                   <div className="insight-kpi"><span>추천 기준</span><strong>인구·재무 복합</strong><small>생활권·인구·농가·건전성</small></div>
                 </section>
-                <section className="panel merger-add-panel">
-                  <div className="panel-head"><div><h2>합병 후보 직접 추가</h2><p>비교할 두 지역농협을 선택한 뒤 후보로 등록하세요.</p></div></div>
-                  <div className="merger-add-controls">
-                    <label>첫 번째 조합<select value={mergerLeft || data?.institutions[0]?.finance_cd || ""} onChange={(e)=>setMergerLeft(e.target.value)}>
-                      {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name, r.city_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
-                    </select></label>
-                    <span className="merger-add-plus">+</span>
-                    <label>두 번째 조합<select value={mergerRight || data?.institutions.find((r)=>r.finance_cd!== (mergerLeft || data?.institutions[0]?.finance_cd))?.finance_cd || ""} onChange={(e)=>setMergerRight(e.target.value)}>
-                      {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name, r.city_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
-                    </select></label>
-                    <button className="btn btn-primary merger-add-button" disabled={!data || !data.institutions.length || (mergerLeft || data.institutions[0]?.finance_cd)===(mergerRight || data.institutions.find((r)=>r.finance_cd!==data.institutions[0]?.finance_cd)?.finance_cd)} onClick={()=>{
-                      const a=mergerLeft || data.institutions[0]?.finance_cd;
-                      const b=mergerRight || data.institutions.find((r)=>r.finance_cd!==a)?.finance_cd;
-                      if(!a||!b||a===b)return;
-                      setManualMergerPairs((prev)=>prev.some(([x,y])=>(x===a&&y===b)||(x===b&&y===a))?prev:[...prev,[a,b]]);
-                    }}>+ 후보 추가</button>
-                  </div>
-                  <p className="merger-add-help">직접 추가한 후보는 자동 추천 목록과 별도로 상단에 표시됩니다. 서로 다른 조합을 선택해야 합니다.</p>
-                </section>
                 <section className="panel"><div className="panel-head"><div><h2>합병 후보 페어</h2><p>후보를 선택하면 두 조합의 재무 비교와 가상 합병 결과를 확인할 수 있습니다.</p></div></div>
-                  <div className="candidate-grid">{mergerCandidates.map((p,i)=><div className="candidate-card" key={p.a.finance_cd+"-"+p.b.finance_cd}><div className="candidate-top"><span>{p.manual ? "직접 추가 후보" : `추천 ${i+1}`}</span><strong>{p.manual ? "수동 등록" : `${p.score}점 / 100점`}</strong></div><div className="candidate-pair"><button onClick={()=>openDetail(p.a.finance_cd)}>{p.a.finance_nm}</button><span>+</span><button onClick={()=>openDetail(p.b.finance_cd)}>{p.b.finance_nm}</button></div><div className="candidate-meta">{p.region} · {p.city} · 합산 자산 {fmtKrw(p.assets)} · 순이익 {fmtKrw(p.ni)}</div><div className="candidate-reasons">{p.reasons.map(reason=><span key={reason}>{reason}</span>)}</div><div className="candidate-demographics"><span>인구 증감 <b>{p.populationChange==null?"자료 없음":fmtPercent(p.populationChange,1)}</b></span><span>농가 증감 <b>{p.farmChange==null?"자료 없음":fmtPercent(p.farmChange,1)}</b></span><span>평균 NPL <b>{fmtPercent(p.avgNpl,2)}</b></span></div><button className="btn btn-primary candidate-action" onClick={()=>{setCompare(new Set([p.a.finance_cd,p.b.finance_cd]));setCompareTab("merger");setShowCompare(true);}}>비교·합병 시뮬레이션 열기 <span>↗</span></button></div>)}
-                  {mergerCandidates.length===0&&<div className="empty">동일 시·군 필드에서 비교 가능한 조합 쌍을 찾지 못했습니다. 지역·시군 데이터의 입력 상태를 확인하세요.</div>}</div>
+                  <div className="candidate-grid">{mergerCandidates.map((p,i)=><div className="candidate-card" key={p.a.finance_cd+"-"+p.b.finance_cd}><div className="candidate-top"><span>{p.manual ? "직접 추가 후보" : `추천 ${i+1}`}</span><strong>{p.manual ? "수동 등록" : `${p.score}점 / 100점`}</strong></div><div className="candidate-pair"><button onClick={()=>openDetail(p.a.finance_cd)}>{p.a.finance_nm}</button><span>+</span><button onClick={()=>openDetail(p.b.finance_cd)}>{p.b.finance_nm}</button></div><div className="candidate-meta">{p.region} · {p.city} · 합산 자산 {fmtKrw(p.assets)} · 순이익 {fmtKrw(p.ni)}</div><div className="candidate-reasons">{p.reasons.map(reason=><span key={reason}>{reason}</span>)}</div><div className="candidate-demographics"><span>인구 증감 <b>{p.populationChange==null?"자료 없음":fmtPercent(p.populationChange,1)}</b></span><span>농가 증감 <b>{p.farmChange==null?"자료 없음":fmtPercent(p.farmChange,1)}</b></span><span>평균 NPL <b>{fmtPercent(p.avgNpl,2)}</b></span></div><button className="btn btn-primary candidate-action" onClick={()=>{setMergerLeft(p.a.finance_cd);setMergerRight(p.b.finance_cd);document.getElementById("merger-simulator")?.scrollIntoView({behavior:"smooth",block:"start"});}}>이 조합으로 시뮬레이션 <span>↓</span></button></div>)}
+                  {mergerCandidates.length===0&&<div className="empty">현재 데이터에서 비교 가능한 후보 쌍을 찾지 못했습니다. 아래 시뮬레이터에서 농협을 직접 선택할 수 있습니다.</div>}</div>
+                </section>
+                <section className="panel merger-simulator-panel" id="merger-simulator">
+                  <div className="panel-head"><div><span className="eyebrow-dark">CUSTOM MERGER SCENARIO</span><h2>원하는 농협으로 합병 시뮬레이터</h2><p>추천 여부와 관계없이 전국 농협을 직접 선택해 통합 후 재무구조와 시너지 가정을 분석합니다.</p></div></div>
+                  <div className="merger-simulator-selectors">
+                    <label>존속·통합 대상 A<select value={mergerLeft || mergerCandidates[0]?.a.finance_cd || data?.institutions[0]?.finance_cd || ""} onChange={(e)=>setMergerLeft(e.target.value)}>
+                      {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name,r.city_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
+                    </select></label>
+                    <span className="merger-simulator-plus">+</span>
+                    <label>합병 대상 B<select value={mergerRight || mergerCandidates[0]?.b.finance_cd || data?.institutions.find((r)=>r.finance_cd!== (mergerLeft || mergerCandidates[0]?.a.finance_cd || data?.institutions[0]?.finance_cd))?.finance_cd || ""} onChange={(e)=>setMergerRight(e.target.value)}>
+                      {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name,r.city_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
+                    </select></label>
+                    <button className="btn btn-secondary" onClick={()=>{setMergerLeft("");setMergerRight("");}}>선택 초기화</button>
+                  </div>
+                  {(() => {
+                    const left=mergerLeft || mergerCandidates[0]?.a.finance_cd || data?.institutions[0]?.finance_cd || "";
+                    const right=mergerRight || mergerCandidates[0]?.b.finance_cd || data?.institutions.find((r)=>r.finance_cd!==left)?.finance_cd || "";
+                    const selected=(data?.institutions ?? []).filter((r)=>r.finance_cd===left || r.finance_cd===right);
+                    return selected.length>=2 ? <MergerContent rows={selected} allRows={data?.institutions ?? []}/> : <div className="merger-empty-state">서로 다른 농협 두 곳을 선택하면 합병 시뮬레이션이 표시됩니다.</div>;
+                  })()}
                 </section>
               </div>
             )}
