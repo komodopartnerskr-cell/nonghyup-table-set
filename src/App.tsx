@@ -1485,8 +1485,8 @@ export default function App() {
           <div className="sheet slide-left" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-header">
               <div>
-                <div className="sheet-title">{detail?.institution.finance_nm ?? (detailError ? "불러오기 실패" : "불러오는 중...")}</div>
-                <div className="sheet-sub">{detail?.institution.region_name ?? ""}{detail?.institution.finance_cd ? ` · ${detail.institution.finance_cd}` : ""}</div>
+                <div className="sheet-title">{detail?.institution?.finance_nm ?? data?.institutions.find((r) => r.finance_cd === detailCd)?.finance_nm ?? (detailError ? "불러오기 실패" : "불러오는 중...")}</div>
+                <div className="sheet-sub">{detail?.institution?.region_name ?? data?.institutions.find((r) => r.finance_cd === detailCd)?.region_name ?? ""}{detail?.institution?.city_name ? ` · ${detail.institution.city_name}` : ""}{detail?.institution?.finance_cd ? ` · ${detail.institution.finance_cd}` : detailCd ? ` · ${detailCd}` : ""}</div>
               </div>
               <button className="icon-btn" onClick={() => { setDetailCd(null); setDetail(null); setDetailError(null); }}>✕</button>
             </div>
@@ -1563,15 +1563,18 @@ function DetailContent({
     peers: DashboardRow[];
   } | null;
 }) {
-  const { observations } = detail;
+  const { observations } = detail;\n  const institution = detail.institution;
   const [histMetric, setHistMetric] = useState<HistMetric>("roa");
 
   const latestByKey = useMemo(() => {
     const map: Record<string, Observation> = {};
+    const termPriority = (term: string) => term === "Y" ? 3 : term === "H" ? 2 : term === "Q" ? 1 : 0;
     for (const o of observations) {
       if (o.value == null) continue;
       const k = `${o.list_no}:${o.account_cd}`;
-      if (!map[k] || map[k].base_month < o.base_month) map[k] = o;
+      const prev = map[k];
+      if (!prev || o.base_month > prev.base_month ||
+          (o.base_month === prev.base_month && termPriority(o.term) > termPriority(prev.term))) map[k] = o;
     }
     return map;
   }, [observations]);
@@ -1660,12 +1663,23 @@ function DetailContent({
         </div>
       )}
 
+      <div className="detail-institution-meta">
+        <div className="detail-institution-name">{institution.finance_nm}</div>
+        <div>{institution.address || [institution.region_name, institution.city_name].filter(Boolean).join(" ") || "본점 주소 미등록"}</div>
+        <div className="detail-institution-code">기관코드 {institution.finance_cd} · 기준월 {latestByKey["SQ003:A"]?.base_month ? formatMonth(latestByKey["SQ003:A"].base_month) : "자료 없음"}</div>
+      </div>
       <div className="detail-kpis">
         <KPI label="자산총계" value={fmtKrw(assets)} />
         <KPI label="부채총계" value={fmtKrw(liab)} />
         <KPI label="자본총계" value={fmtKrw(equity)} />
-        <KPI label="부채비율" value={fmtPercent(liabilityRatio)} />
         <KPI label="당기순이익" value={fmtKrw(netIncome)} negative={(netIncome ?? 0) < 0} />
+      </div>
+      <div className="detail-kpis detail-ratio-kpis">
+        <KPI label="부채비율" value={fmtPercent(liabilityRatio, 2)} />
+        <KPI label="ROA" value={fmtPercent(roa, 2)} />
+        <KPI label="ROE" value={fmtPercent(roe, 2)} />
+        <KPI label="예대율" value={fmtPercent(ldr, 2)} />
+        <KPI label="고정이하여신비율(NPL)" value={fmtPercent(npl, 2)} />
       </div>
 
       {/* 5축 오각형 레이더 차트 */}
