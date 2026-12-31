@@ -1,9 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<rect width="64" height="64" rx="15" fill="#fff"/>
-<path d="M7 45.5c13.5-1.4 26.4-6.3 39.5-17.7l-1-7.8 12.7 1.1-1.6 13.2-5.7-5.2C37.8 43.3 22.9 49.5 7 50.2z" fill="#07845f"/>
-<rect x="14" y="34" width="8" height="13" rx="2" fill="#176bb0"/>
-<rect x="27" y="27" width="8" height="20" rx="2" fill="#176bb0"/>
-<rect x="40" y="19" width="8" height="28" rx="2" fill="#176bb0"/>
-<path d="M11 51c4.5-7.2 10.7-9.6 17.7-6.2-1.2 7.1-7.3 11.2-17.7 6.2z" fill="#087f5b"/>
-<path d="M53 51c-4.5-7.2-10.7-9.6-17.7-6.2 1.2 7.1 7.3 11.2 17.7 6.2z" fill="#0ba77c"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#103B5B"/>
+  <path d="M17 45V19h6.2l17.8 17.7V19H47v26h-6.1L23 27.2V45H17Z" fill="#FFFFFF"/>
+  <path d="M39.5 15.5c4.4-5.2 10.2-5.8 14.1-5.1-.2 5.1-3.1 10.3-9.2 11.1-2.4.3-4.1-.7-4.9-2.2" fill="#27C58A"/>
 </svg>
