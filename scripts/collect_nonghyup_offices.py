@@ -178,6 +178,7 @@ def main():
     records = {}
     page_fingerprints = set()
     failed_pages = []
+    completed_pages = []
     for page_no in range(1, last_page + 1):
         try:
             html = first_html if page_no == 1 else get(START_URL, {
@@ -192,6 +193,7 @@ def main():
             print(f"[WARN] {page_no}페이지 요청 실패: {e}")
             continue
 
+        completed_pages.append(page_no)  # A valid page may legitimately contain zero qualifying rows.
         rows = extract_rows(html)
         fingerprint = tuple((x["office_name"], x["address"]) for x in rows)
         if rows and page_no > 1 and fingerprint in page_fingerprints:
@@ -208,7 +210,9 @@ def main():
 
     (OUT_DIR / "collection_diagnostics.json").write_text(json.dumps({
         "expected_pages": last_page,
-        "completed_pages": last_page - len(failed_pages),
+        "completed_pages": len(completed_pages),
+        "completed_page_numbers": completed_pages,
+        "nonempty_unique_page_fingerprints": len(page_fingerprints),
         "unique_rows": len(records),
         "failed_pages": failed_pages,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -243,8 +247,8 @@ def main():
     (OUT_DIR / "unmatched_institutions.json").write_text(json.dumps(review, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"[RESULT] 공식 목록 행 {len(records)} / 주소 매칭 {len(matched)} / 미매칭 {len(review)}")
-    if failed_pages or len(page_fingerprints) != last_page:
-        raise RuntimeError(f"페이지네이션 검증 실패: 완료 {len(page_fingerprints)}/{last_page}, 실패 {len(failed_pages)}. D1 반영 중단")
+    if failed_pages or len(completed_pages) != last_page:
+        raise RuntimeError(f"페이지네이션 검증 실패: 완료 {len(completed_pages)}/{last_page}, 실패 {len(failed_pages)}. D1 반영 중단")
     if len(records) < 100:
         raise RuntimeError("수집 고유 행이 100개 미만입니다. D1 반영을 중단합니다.")
     if not matched:
