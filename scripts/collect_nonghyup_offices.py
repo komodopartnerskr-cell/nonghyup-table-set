@@ -20,7 +20,7 @@ from pathlib import Path
 from html.parser import HTMLParser
 
 BASE = "https://nonghyup.ttmap.co.kr"
-START_URL = BASE + "/list_branch.jsp?nh_type=18"
+START_URL = BASE + "/list_branch.jsp?menu=2&type=tab"
 API = os.getenv("API_BASE_URL", "https://nonghyup-table-set.komodopartnerskr.workers.dev").rstrip("/")
 TOKEN = os.getenv("IMPORT_TOKEN", "")
 ARTIFACT_DIR = Path("artifacts")
@@ -81,24 +81,22 @@ def extract_rows(html: str):
     p.feed(html)
     out = []
     for cells in p.rows:
-        joined = " | ".join(cells)
-        if not re.search(r"(시|도)\s.+(시|군|구)\s", joined):
+        # Official directory result columns: checkbox, branch name, type, code, address, phone.
+        if len(cells) < 5:
             continue
-        address = next((c for c in cells if re.search(r"(특별시|광역시|특별자치시|특별자치도|도)\s", c)
-                        and re.search(r"(시|군|구)\s", c)), "")
-        if not address:
+        name = cells[1] if len(cells) > 1 else ""
+        category = cells[2] if len(cells) > 2 else ""
+        address = cells[4] if len(cells) > 4 else ""
+        phone = cells[5] if len(cells) > 5 else ""
+        if not name or not address:
             continue
-        # Category and branch name are usually adjacent columns. Keep only Nonghyup/co-op rows.
-        if not re.search(r"농\s*[ㆍ·⋅]?\s*축협|농축협|지역농협|지역축협", joined):
+        if not re.search(r"(특별시|광역시|특별자치시|특별자치도|도)\\s", address):
             continue
-        name = ""
-        for c in cells:
-            if c and c != address and ("농협" in c or "축협" in c):
-                name = c
-                break
-        if not name:
+        if not re.search(r"(시|군|구)\\s", address):
             continue
-        phone = next((c for c in cells if re.search(r"\d{2,4}[- ]\d{3,4}[- ]\d{4}", c)), "")
+        # Do not mistake NH Bank branches for local cooperatives.
+        if not re.search(r"농\\s*[ㆍ·⋅]?\\s*축협|농축협|지역농협|지역축협", category):
+            continue
         out.append({"office_name": name, "address": address, "phone": phone, "raw": cells})
     return out
 
@@ -153,6 +151,12 @@ def main():
             print(f"[WARN] 페이지 수집 실패: {url} / {e}")
             continue
         rows = extract_rows(html)
+        if len(seen_urls) == 1:
+            (OUT_DIR / "source_page_debug.html").write_text(html, encoding="utf-8")
+            p = TableParser(); p.feed(html)
+            print(f"[DEBUG] 첫 페이지 HTML {len(html)}자 / 테이블 행 {len(p.rows)}개")
+            for sample in p.rows[:4]:
+                print(f"[DEBUG-ROW] {sample[:7]}")
         for row in rows:
             key = (norm_name(row["office_name"]), row["address"])
             records[key] = row
