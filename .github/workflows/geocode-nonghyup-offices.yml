@@ -1,0 +1,33 @@
+name: Nonghyup head-office geocoding
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nonghyup-geocoding
+  cancel-in-progress: false
+jobs:
+  geocode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Geocode addresses and sync coordinates to D1
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          IMPORT_TOKEN: ${{ secrets.IMPORT_TOKEN }}
+          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+        run: python scripts/geocode_nonghyup_offices.py
+      - name: Upload geocoding report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nonghyup-geocoding-report
+          path: geocode-output/
+          if-no-files-found: warn
+          retention-days: 30
