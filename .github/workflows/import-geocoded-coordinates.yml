@@ -1,0 +1,29 @@
+name: Import geocoded Nonghyup coordinates to D1
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: nonghyup-coordinate-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Download verified geocoding artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nonghyup-geocoding-report
+          repository: ${{ github.repository }}
+          run-id: 52908610763
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: geocode-output
+      - name: Import coordinates into D1
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          IMPORT_TOKEN: ${{ secrets.IMPORT_TOKEN }}
+        run: python scripts/import_geocoded_csv.py
