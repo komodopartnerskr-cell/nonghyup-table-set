@@ -584,6 +584,13 @@ export default function App() {
     return [...manual,...automatic.filter(p=>!manualKeys.has([p.a.finance_cd,p.b.finance_cd].sort().join("|")))];
   },[data,manualMergerPairs,regionalChange,regionalContext]);
 
+  const defaultSimulatorLeft = mergerCandidates[0]?.a.finance_cd || data?.institutions[0]?.finance_cd || "";
+  const simulatorLeft = mergerLeft || defaultSimulatorLeft;
+  const defaultSimulatorRight = mergerCandidates[0]?.b.finance_cd !== simulatorLeft
+    ? mergerCandidates[0]?.b.finance_cd || ""
+    : data?.institutions.find((r)=>r.finance_cd!==simulatorLeft)?.finance_cd || "";
+  const simulatorRight = mergerRight && mergerRight !== simulatorLeft ? mergerRight : defaultSimulatorRight;
+  const simulatorRows = data?.institutions.filter((r)=>r.finance_cd===simulatorLeft || r.finance_cd===simulatorRight) ?? [];
 
   const structureStats = useMemo(() => {
     if (!summary) return [];
@@ -1299,21 +1306,16 @@ export default function App() {
                 <section className="panel merger-simulator-panel" id="merger-simulator">
                   <div className="panel-head"><div><span className="eyebrow-dark">CUSTOM MERGER SCENARIO</span><h2>원하는 농협으로 합병 시뮬레이터</h2><p>추천 여부와 관계없이 전국 농협을 직접 선택해 통합 후 재무구조와 시너지 가정을 분석합니다.</p></div></div>
                   <div className="merger-simulator-selectors">
-                    <label>존속·통합 대상 A<select value={mergerLeft || mergerCandidates[0]?.a.finance_cd || data?.institutions[0]?.finance_cd || ""} onChange={(e)=>setMergerLeft(e.target.value)}>
+                    <label>존속·통합 대상 A<select value={simulatorLeft} onChange={(e)=>setMergerLeft(e.target.value)}>
                       {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name,r.city_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
                     </select></label>
                     <span className="merger-simulator-plus">+</span>
-                    <label>합병 대상 B<select value={mergerRight || mergerCandidates[0]?.b.finance_cd || data?.institutions.find((r)=>r.finance_cd!== (mergerLeft || mergerCandidates[0]?.a.finance_cd || data?.institutions[0]?.finance_cd))?.finance_cd || ""} onChange={(e)=>setMergerRight(e.target.value)}>
+                    <label>합병 대상 B<select value={simulatorRight} onChange={(e)=>setMergerRight(e.target.value)}>
                       {(data?.institutions ?? []).map((r)=><option key={r.finance_cd} value={r.finance_cd}>{r.finance_nm} · {normalizeRegion(r.region_name,r.city_name) ?? "권역 미상"} · {r.city_name ?? "시군 미상"}</option>)}
                     </select></label>
                     <button className="btn btn-secondary" onClick={()=>{setMergerLeft("");setMergerRight("");}}>선택 초기화</button>
                   </div>
-                  {(() => {
-                    const left=mergerLeft || mergerCandidates[0]?.a.finance_cd || data?.institutions[0]?.finance_cd || "";
-                    const right=mergerRight || mergerCandidates[0]?.b.finance_cd || data?.institutions.find((r)=>r.finance_cd!==left)?.finance_cd || "";
-                    const selected=(data?.institutions ?? []).filter((r)=>r.finance_cd===left || r.finance_cd===right);
-                    return selected.length>=2 ? <MergerContent rows={selected} allRows={data?.institutions ?? []}/> : <div className="merger-empty-state">서로 다른 농협 두 곳을 선택하면 합병 시뮬레이션이 표시됩니다.</div>;
-                  })()}
+                  {simulatorRows.length>=2 ? <MergerContent rows={simulatorRows} allRows={data?.institutions ?? []}/> : <div className="merger-empty-state">서로 다른 농협 두 곳을 선택하면 합병 시뮬레이션이 표시됩니다.</div>}
                 </section>
               </div>
             )}
