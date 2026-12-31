@@ -457,6 +457,20 @@ export default function App() {
     });
   }, [regionalChange, analyticsPoints]);
 
+  const financialCorrelationRows = useMemo(() => {
+    const pairs = [
+      {label:"ROA × NPL",x:analyticsPoints.map(p=>p.roa),y:analyticsPoints.map(p=>p.npl),description:"수익성과 부실여신 비율"},
+      {label:"ROA × 예대율",x:analyticsPoints.map(p=>p.roa),y:analyticsPoints.map(p=>p.ldr),description:"수익성과 자금운용 강도"},
+      {label:"자산규모 × ROA",x:analyticsPoints.map(p=>p.assetsEok>0?Math.log10(p.assetsEok):null),y:analyticsPoints.map(p=>p.roa),description:"규모의 경제 가능성 (자산 로그값)"},
+    ];
+    return pairs.map(pair=>{
+      const valid=pair.x.map((x,i)=>({x,y:pair.y[i]})).filter((p):p is {x:number;y:number}=>p.x!=null&&p.y!=null&&Number.isFinite(p.x)&&Number.isFinite(p.y));
+      const xs=valid.map(p=>p.x),ys=valid.map(p=>p.y);
+      const fit=linearRegression(xs,ys);
+      return {label:pair.label,description:pair.description,n:valid.length,r:pearsonCorrelation(xs,ys),r2:fit?.r2??null};
+    });
+  },[analyticsPoints]);
+
   const regionalRegression = useMemo(() => {
     const rows=regionalModelRows.filter((r)=>r.avgNpl!=null);
     const xs=rows.map((r)=>r.populationChange), ys=rows.map((r)=>r.avgNpl as number);
