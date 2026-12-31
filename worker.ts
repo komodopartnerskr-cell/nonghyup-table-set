@@ -32,7 +32,7 @@ interface Observation {
 }
 
 const NO_CACHE = { "Cache-Control": "no-store" };
-const CACHE_TTL = 604800; // 24시간 (필요시 3600 = 1시간 등으로 변경)
+const CACHE_TTL = 3600; // 대시보드 1시간 캐시
 
 // ── Cloudflare Cache API 헬퍼 ────────────────
 async function cachedJson(
@@ -112,34 +112,8 @@ async function handleDashboard(
         `).all(),
 
         env.DB!.prepare(`
-          WITH ranked AS (
-            SELECT
-              finance_cd,
-              list_no,
-              account_cd,
-              term,
-              base_month,
-              value,
-              raw_value,
-              unit,
-              ROW_NUMBER() OVER (
-                PARTITION BY finance_cd, list_no, account_cd
-                ORDER BY base_month DESC,
-                         CASE term WHEN 'Y' THEN 3 WHEN 'H' THEN 2 WHEN 'Q' THEN 1 ELSE 0 END DESC
-              ) AS rn
-            FROM financial_observations
-          )
-          SELECT
-            finance_cd,
-            list_no,
-            account_cd,
-            term,
-            base_month,
-            value,
-            raw_value,
-            unit
-          FROM ranked
-          WHERE rn = 1
+          SELECT finance_cd,list_no,account_cd,term,base_month,value,raw_value,unit
+          FROM latest_financial_metrics
         `).all(),
 
         env.DB!.prepare(`
@@ -248,7 +222,7 @@ async function handleInstitution(
 }
 
 // ── /api/db ──────────────────────────────────
-async function handleDb(
+async function handleDbUncached(
   request: Request,
   env: Env
 ): Promise<Response> {
@@ -372,6 +346,14 @@ async function handleDb(
   } catch (e) {
     return errorResponse(String(e));
   }
+}
+
+// /api/db 응답 캐시: URL별로 분리해 D1 반복 읽기를 줄인다.
+async function handleDb(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const url = new URL(request.url);
+  const kind = url.searchParams.get("kind") || "institutions";
+  const ttl = kind === "regionalIndicators" ? 21600 : kind === "observations" ? 300 : 3600;
+  return cachedJson(request, ctx, ttl, () => handleDbUncached(request, env));
 }
 
 // ── /api/fisis ───────────────────────────────
@@ -636,7 +618,7 @@ export default {
     }
 
     if (path === "/api/db" && request.method === "GET") {
-      return handleDb(request, env);
+      return handleDb(request, env, ctx);
     }
 
     if (path === "/api/fisis" && request.method === "GET") {
