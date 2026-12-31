@@ -38,5 +38,5 @@ jobs:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
         run: |
           python scripts/sgis_sync.py \
-            --import-url "https://nonghyuptable.eu.org/api/import" \
+            --import-url "https://nonghyup-table-set.komodopartnerskr.workers.dev/api/import" \
             --years "${{ inputs.years || '2020,2025' }}"
