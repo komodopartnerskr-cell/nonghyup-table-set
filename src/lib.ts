@@ -16,6 +16,7 @@ export interface DashboardRow {
   finance_nm: string;
   region_name: string;
   city_name: string;
+  address?: string;
   metrics: Record<string, MetricValue>;
 }
 
