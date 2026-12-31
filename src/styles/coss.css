@@ -115,3 +115,66 @@
 @media (max-width:720px) {
   .coss-button.nav-tab {height:32px;min-height:32px;padding:0 10px;font-size:10px}
 }
+
+
+/* COSS-inspired application shell: neutral, dense, predictable. */
+.top-bar {
+  position:sticky!important;
+  top:0!important;
+  width:100%!important;
+  height:64px!important;
+  min-height:64px!important;
+  margin:0!important;
+  border:0!important;
+  border-bottom:1px solid #e7ede9!important;
+  border-radius:0!important;
+  background:rgba(255,255,255,.94)!important;
+  box-shadow:0 1px 2px rgba(20,61,43,.025)!important;
+  backdrop-filter:blur(18px);
+}
+.top-bar-inner {
+  width:min(100% - 48px,1280px)!important;
+  max-width:1280px!important;
+  height:100%!important;
+  margin:0 auto!important;
+  padding:0!important;
+  gap:20px!important;
+}
+.sidebar-brand-mark {border-radius:9px!important}
+.nav-tabs {gap:4px!important}
+.coss-button.nav-tab {border-radius:8px!important}
+.container {
+  width:min(100% - 48px,1280px)!important;
+  max-width:1280px!important;
+  margin:0 auto!important;
+  padding:32px 0 72px!important;
+  gap:24px!important;
+}
+.panel,.table-card,.insight-table-wrap,.insight-heading,.analytics-toolbar-enhanced,.merger-add-panel {
+  border-color:#e5ece7!important;
+  border-radius:14px!important;
+  background:#fff!important;
+  box-shadow:0 1px 2px rgba(18,65,43,.025)!important;
+}
+.panel {padding:22px!important}
+.panel-head {border-bottom:1px solid #edf1ee!important}
+button:focus-visible,[role="button"]:focus-visible,input:focus-visible,select:focus-visible {
+  outline:2px solid rgba(8,127,91,.72)!important;
+  outline-offset:2px!important;
+}
+@media (max-width:1080px) {
+  .top-bar-inner {width:calc(100% - 32px)!important}
+  .container {width:calc(100% - 40px)!important;padding-top:24px!important}
+}
+@media (max-width:720px) {
+  .top-bar {height:auto!important;min-height:0!important}
+  .top-bar-inner {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    width:calc(100% - 24px)!important;
+    gap:5px!important;
+    padding:8px 0 7px!important;
+  }
+  .nav-tabs {height:36px!important}
+  .container {width:calc(100% - 28px)!important;padding:18px 0 42px!important;gap:16px!important}
+}
