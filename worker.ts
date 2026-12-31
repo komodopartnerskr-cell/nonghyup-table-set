@@ -17,7 +17,9 @@ interface Institution {
 
 interface RegionalIndicator { source:string; year:number; adm_cd:string; adm_nm:string; metric_key:string; metric_value?:number|null; unit?:string; }
 
-interface Coordinate { finance_cd:string; latitude:number; longitude:number; matched_address?:string; provider?:string; }\n\ninterface Observation {
+interface Coordinate { finance_cd:string; latitude:number; longitude:number; matched_address?:string; provider?:string; }
+
+interface Observation {
   finance_cd: string;
   list_no: string;
   account_cd: string;
@@ -294,7 +296,12 @@ async function handleDb(
       }, { headers: NO_CACHE });
     }
 
-    if (kind === "coordinates") {\n      const result = await env.DB!.prepare(`SELECT i.finance_cd,i.finance_nm,i.address,c.latitude,c.longitude,c.matched_address,c.provider,c.geocoded_at FROM institution_coordinates c JOIN institutions i ON i.finance_cd=c.finance_cd ORDER BY i.finance_nm LIMIT ?`).bind(limit).all();\n      return Response.json({data:result.results,count:result.results.length},{headers:NO_CACHE});\n    }\n\n    if (kind === "regionalIndicators") {
+    if (kind === "coordinates") {
+      const result = await env.DB!.prepare(`SELECT i.finance_cd,i.finance_nm,i.address,c.latitude,c.longitude,c.matched_address,c.provider,c.geocoded_at FROM institution_coordinates c JOIN institutions i ON i.finance_cd=c.finance_cd ORDER BY i.finance_nm LIMIT ?`).bind(limit).all();
+      return Response.json({data:result.results,count:result.results.length},{headers:NO_CACHE});
+    }
+
+    if (kind === "regionalIndicators") {
       const year = Number(url.searchParams.get("year") || 0);
       const source = url.searchParams.get("source") || "";
       const metricKey = url.searchParams.get("metricKey") || "";
@@ -557,7 +564,17 @@ async function handleImport(
     );
   }
 
-  for (const x of payload.coordinates || []) {\n    if (!x.finance_cd || !Number.isFinite(x.latitude) || !Number.isFinite(x.longitude)) continue;\n    if (x.latitude < 32.5 || x.latitude > 39.5 || x.longitude < 124 || x.longitude > 132) continue;\n    statements.push(env.DB!.prepare(`\n      INSERT INTO institution_coordinates(finance_cd,latitude,longitude,matched_address,provider)\n      VALUES(?,?,?,?,?) ON CONFLICT(finance_cd) DO UPDATE SET\n      latitude=excluded.latitude,longitude=excluded.longitude,matched_address=excluded.matched_address,provider=excluded.provider,geocoded_at=CURRENT_TIMESTAMP\n    `).bind(x.finance_cd,x.latitude,x.longitude,x.matched_address||null,x.provider||'KAKAO'));\n  }\n\n  for (const x of payload.regionalIndicators || []) {
+  for (const x of payload.coordinates || []) {
+    if (!x.finance_cd || !Number.isFinite(x.latitude) || !Number.isFinite(x.longitude)) continue;
+    if (x.latitude < 32.5 || x.latitude > 39.5 || x.longitude < 124 || x.longitude > 132) continue;
+    statements.push(env.DB!.prepare(`
+      INSERT INTO institution_coordinates(finance_cd,latitude,longitude,matched_address,provider)
+      VALUES(?,?,?,?,?) ON CONFLICT(finance_cd) DO UPDATE SET
+      latitude=excluded.latitude,longitude=excluded.longitude,matched_address=excluded.matched_address,provider=excluded.provider,geocoded_at=CURRENT_TIMESTAMP
+    `).bind(x.finance_cd,x.latitude,x.longitude,x.matched_address||null,x.provider||'KAKAO'));
+  }
+
+  for (const x of payload.regionalIndicators || []) {
     if (!x.source || !x.year || !x.adm_cd || !x.metric_key) continue;
     statements.push(env.DB!.prepare(`
       INSERT INTO regional_context_observations(source,year,adm_cd,adm_nm,metric_key,metric_value,unit)
