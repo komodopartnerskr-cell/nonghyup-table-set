@@ -124,7 +124,8 @@ async function handleDashboard(
               unit,
               ROW_NUMBER() OVER (
                 PARTITION BY finance_cd, list_no, account_cd
-                ORDER BY base_month DESC
+                ORDER BY base_month DESC,
+                         CASE term WHEN 'Y' THEN 3 WHEN 'H' THEN 2 WHEN 'Q' THEN 1 ELSE 0 END DESC
               ) AS rn
             FROM financial_observations
           )
