@@ -316,3 +316,19 @@ body {overflow-x:hidden}
  .regional-intel-kpis strong{font-size:16px}
  .candidate-pair{gap:6px}
 }
+
+
+/* Crisp vector brand mark */
+.sidebar-brand-mark{
+  width:38px!important;height:38px!important;min-width:38px!important;
+  flex:0 0 38px!important;border-radius:11px!important;overflow:hidden!important;
+  display:grid!important;place-items:center!important;background:#103B5B!important;
+}
+.sidebar-brand-mark img{
+  display:block!important;width:100%!important;height:100%!important;
+  max-width:100%!important;max-height:100%!important;object-fit:contain!important;
+  image-rendering:auto!important;
+}
+@media(max-width:720px){
+  .sidebar-brand-mark{width:34px!important;height:34px!important;min-width:34px!important;flex-basis:34px!important}
+}
