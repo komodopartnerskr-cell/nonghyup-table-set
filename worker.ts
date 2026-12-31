@@ -104,7 +104,7 @@ async function handleDashboard(
     try {
       const [institutions, latestMetrics, months] = await Promise.all([
         env.DB!.prepare(`
-          SELECT finance_cd, finance_nm, region_name, city_name
+          SELECT finance_cd, finance_nm, address, region_name, city_name
           FROM institutions
           ORDER BY finance_nm
         `).all(),
@@ -168,6 +168,7 @@ async function handleDashboard(
       const rows = (institutions.results as any[]).map((item) => ({
         finance_cd: item.finance_cd,
         finance_nm: item.finance_nm,
+        address: item.address || "",
         region_name: item.region_name || "",
         city_name: item.city_name || "",
         metrics: metricMap.get(item.finance_cd) || {},
@@ -204,7 +205,7 @@ async function handleInstitution(
   return cachedJson(request, ctx, CACHE_TTL, async () => {
     try {
       const institution = await env.DB!.prepare(`
-        SELECT finance_cd, finance_nm, region_name, city_name
+        SELECT finance_cd, finance_nm, address, region_name, city_name
         FROM institutions
         WHERE finance_cd = ?
       `).bind(financeCd).first();
@@ -270,7 +271,7 @@ async function handleDb(
 
       const [result, countResult] = await Promise.all([
         env.DB!.prepare(`
-          SELECT finance_cd, finance_nm, region_name, city_name, updated_at
+          SELECT finance_cd, finance_nm, address, region_name, city_name, updated_at
           FROM institutions
           ${filter}
           ORDER BY finance_nm
