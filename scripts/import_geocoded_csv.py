@@ -33,7 +33,14 @@ def main():
     req = urllib.request.Request(
         API + "/api/import",
         data=payload,
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {TOKEN}"},
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Authorization": f"Bearer {TOKEN}",
+            # Cloudflare Browser Integrity Check blocks Python-urllib default UA
+            # on workers.dev; identify this application with a descriptive UA.
+            "User-Agent": "NH-Insight-D1-Importer/1.0 (+https://github.com/komodopartnerskr-cell/nonghyup-table-set)",
+        },
         method="POST",
     )
     try:
