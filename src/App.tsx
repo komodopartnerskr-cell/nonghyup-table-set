@@ -328,7 +328,7 @@ export default function App() {
     if (!data) return [];
     return VALID_REGIONS.map((name) => ({
       name,
-      count: data.institutions.filter((r) => normalizeRegion(r.region_name, r.city_name) === name).length,
+      count: data.institutions.filter((r) => (normalizeRegion(r.region_name, r.city_name) ?? addressRegion(r.address)) === name).length,
     })).filter((item) => item.count > 0);
   }, [data]);
 
@@ -336,17 +336,31 @@ export default function App() {
     if (!data || !directoryRegion) return [];
     const counts = new Map<string, number>();
     data.institutions.forEach((r) => {
-      if (normalizeRegion(r.region_name, r.city_name) !== directoryRegion) return;
+      if ((normalizeRegion(r.region_name, r.city_name) ?? addressRegion(r.address)) !== directoryRegion) return;
       const city = (r.city_name || addressLocality(r.address) || "").trim();
       if (city) counts.set(city, (counts.get(city) ?? 0) + 1);
     });
     return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], "ko")).map(([name, count]) => ({ name, count }));
   }, [data, directoryRegion]);
 
+  const selectedRegionRows = useMemo(() => {
+    if (!data || directoryRegion === "ALL") return [];
+    return data.institutions.filter((r) => (normalizeRegion(r.region_name, r.city_name) ?? addressRegion(r.address)) === directoryRegion);
+  }, [data, directoryRegion]);
+
+  const selectedRegionSummary = useMemo(() => {
+    const assets = selectedRegionRows.reduce((sum, r) => sum + (valueOf(r, "SQ003:A") ?? 0), 0);
+    const netIncome = selectedRegionRows.reduce((sum, r) => sum + (valueOf(r, "SQ005:A") ?? 0), 0);
+    const roaValues = selectedRegionRows.map((r) => valueOf(r, "SQ008:C")).filter((v): v is number => v != null && Number.isFinite(v));
+    const avgRoa = roaValues.length ? roaValues.reduce((sum, v) => sum + v, 0) / roaValues.length : null;
+    const top = [...selectedRegionRows].sort((a,b) => (valueOf(b, "SQ003:A") ?? 0) - (valueOf(a, "SQ003:A") ?? 0)).slice(0,3);
+    return { assets, netIncome, avgRoa, top };
+  }, [selectedRegionRows]);
+
   const directoryFiltered = useMemo(() => {
     if (!data) return [];
     return data.institutions.filter((r) => {
-      if (directoryRegion !== "ALL" && normalizeRegion(r.region_name, r.city_name) !== directoryRegion) return false;
+      if (directoryRegion !== "ALL" && (normalizeRegion(r.region_name, r.city_name) ?? addressRegion(r.address)) !== directoryRegion) return false;
       const city = (r.city_name || addressLocality(r.address) || "").trim();
       if (directoryCity && city !== directoryCity) return false;
       if (q.trim() && !r.finance_nm.includes(q.trim()) && !r.finance_cd.includes(q.trim())) return false;
@@ -861,7 +875,7 @@ export default function App() {
     <div className="app">
       <header className="top-bar">
         <div className="top-bar-inner">
-          <div className="sidebar-brand"><div className="sidebar-brand-mark"><img src="/nh-insight-mark.svg" alt="" /></div><div className="sidebar-brand-copy"><strong>NH INSIGHT</strong><span>NATIONAL AGRICULTURAL FINANCE INTELLIGENCE</span></div></div>
+          <button type="button" className="sidebar-brand sidebar-brand-button" aria-label="전국 현황으로 이동" onClick={() => { setTab("overview"); setRegion("ALL"); setDirectoryRegion("ALL"); setDirectoryCity(""); setPage(0); }}><span className="sidebar-brand-mark"><img src="/nh-insight-mark.svg" alt="" /></span><span className="sidebar-brand-copy"><strong>NH INSIGHT</strong><span>NATIONAL AGRICULTURAL FINANCE INTELLIGENCE</span></span></button>
           <div className="sidebar-section-label">MAIN MENU</div>
           <nav className="nav-tabs" role="tablist">
             <Button variant={tab === "overview" ? "secondary" : "ghost"} size="sm" className={`nav-tab ${tab === "overview" ? "active" : ""}`} onClick={() => setTab("overview")}>전국 현황</Button>
@@ -1501,6 +1515,15 @@ export default function App() {
                       <span className="cinema-tile-kicker">REGION</span><strong>{item.name}</strong><small>{fmtNumber(item.count)}개 농협</small>
                     </button>)}
                   </div>
+                  {directoryRegion!=="ALL" && <section className="cinema-region-summary">
+                    <div className="cinema-region-summary-head"><div><span className="eyebrow-dark">REGIONAL SNAPSHOT</span><h3>{directoryRegion} 지역 현황</h3><p>선택한 권역의 농협 규모와 주요 조합을 요약했습니다.</p></div><strong>{fmtNumber(selectedRegionRows.length)}개 조합</strong></div>
+                    <div className="cinema-region-kpis">
+                      <div><span>총자산 합계</span><strong>{fmtKrw(selectedRegionSummary.assets)}</strong></div>
+                      <div><span>당기순이익 합계</span><strong>{fmtKrw(selectedRegionSummary.netIncome)}</strong></div>
+                      <div><span>평균 ROA</span><strong>{fmtPercent(selectedRegionSummary.avgRoa,2)}</strong></div>
+                    </div>
+                    <div className="cinema-region-top"><span>자산 규모 상위 조합</span>{selectedRegionSummary.top.map((r,i)=><button key={r.finance_cd} onClick={()=>openDetail(r.finance_cd)}><b>{i+1}</b><strong>{r.finance_nm}</strong><small>{fmtKrw(valueOf(r,"SQ003:A"))}</small></button>)}</div>
+                  </section>}
                   {directoryRegion!=="ALL" && <div className="cinema-city-section">
                     <div className="cinema-section-title"><strong>{directoryRegion} 세부 지역</strong><span>시·군·구 선택</span></div>
                     <div className="cinema-city-grid">
