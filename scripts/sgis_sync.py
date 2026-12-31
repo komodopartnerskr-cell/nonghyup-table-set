@@ -27,7 +27,14 @@ def main():
     for year in [int(x) for x in args.years.split(",")]:
         for province in PROVINCES:
             data=get_json(BASE+"/stats/population.json",{"accessToken":token,"year":year,"adm_cd":province,"low_search":1})
-            if str(data.get("errCd","0"))!="0":raise RuntimeError(f"SGIS {year}/{province}: {data}")
+            err_cd = str(data.get("errCd", "0"))
+
+if err_cd == "-100":
+    print(f"SGIS {year} / {province}: 데이터 없음 - 다음 지역 진행")
+    continue
+
+if err_cd != "0":
+    raise RuntimeError(f"SGIS {year}/{province}: {data}")
             for r in data.get("result",[]):
                 code=str(r.get("adm_cd",""));name=str(r.get("adm_nm","")).strip()
                 if len(code)!=5 or not name:continue
