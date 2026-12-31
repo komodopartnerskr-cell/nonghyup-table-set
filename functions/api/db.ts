@@ -8,7 +8,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   try {
     if (kind === "institutions") {
       const result = await env.DB.prepare(
-        `SELECT finance_cd, finance_nm, region_name, city_name, updated_at
+        `SELECT finance_cd, finance_nm, address, region_name, city_name, updated_at
          FROM institutions
          WHERE (? = '' OR region_name = ?)
            AND (? = '' OR finance_nm LIKE '%' || ? || '%' OR city_name LIKE '%' || ? || '%')
