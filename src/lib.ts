@@ -1,6 +1,7 @@
 export interface Institution {
   finance_cd: string;
   finance_nm: string;
+  address?: string;
   region_name?: string;
   city_name?: string;
 }
