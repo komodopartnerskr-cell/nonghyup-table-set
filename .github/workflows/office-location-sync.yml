@@ -1,0 +1,39 @@
+name: Nonghyup head-office address sync
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nonghyup-office-location-sync
+  cancel-in-progress: false
+
+jobs:
+  collect-and-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Collect official Nonghyup office addresses and sync to D1
+        env:
+          API_BASE_URL: \${{ secrets.API_BASE_URL }}
+          IMPORT_TOKEN: \${{ secrets.IMPORT_TOKEN }}
+        run: python scripts/collect_nonghyup_offices.py
+
+      - name: Upload collection report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nonghyup-office-location-report
+          path: office-location-output/
+          if-no-files-found: warn
+          retention-days: 30
