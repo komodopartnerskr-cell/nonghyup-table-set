@@ -47,6 +47,10 @@ VERIFIED = [
     {"finance_cd":"0010027463038","finance_nm":"장암농협","address":"충청남도 부여군 장암면 장암로 14","source_url":"https://jangam.nonghyup.com/user/indexSub.do?codyMenuSeq=5769756&siteId=jangam"},
     {"finance_cd":"0010027755041","finance_nm":"평해농협","address":"경상북도 울진군 평해읍 평해로 83","source_url":"https://www.114.co.kr/search/detail?comp_id=5100310&comp_tp_cd=TEL&upjong_cd=761006"},
     {"finance_cd":"0010027471095","finance_nm":"화성농협","address":"충청남도 청양군 화성면 무한로 125-3","source_url":"https://www.nhhanaro.co.kr/nahh_70350.do?boardId=1&categoryDepth=0009&categoryId=70&id=nahh007_010200000000&page=1"},
+
+    {"finance_cd":"0010027805014","finance_nm":"대산농협","address":"경상남도 창원시 의창구 대산면 주남로 561","source_url":"https://www.nhhanaro.co.kr/nahh_70095.do?boardId=1&id=nahh001_010200000000"},
+    {"finance_cd":"0010027821016","finance_nm":"대산농협","address":"경상남도 함안군 대산면 대산중앙로 181","source_url":"https://www.nhhanaro.co.kr/nahh_70095.do?boardId=1&id=nahh001_010200000000"},
+    {"finance_cd":"0010027481113","finance_nm":"송악농협","address":"충청남도 아산시 송악면 송악로 798","source_url":"https://www.nhhanaro.co.kr/nahh_70095.do?boardId=1&id=nahh001_010200000000"},
 ]
 
 def get_institutions():
