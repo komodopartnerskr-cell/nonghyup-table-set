@@ -37,7 +37,7 @@ VERIFIED = [
     {"finance_cd":"0010027221087","finance_nm":"중부농협","address":"경기도 광주시 남한산성면 회안대로 1426","source_url":"https://www.nhhanaro.co.kr/nahh_70350.do?boardId=1&categoryDepth=0003&categoryId=64&id=nahh007_010200000000&page=1"},
     {"finance_cd":"0010027485818","finance_nm":"천안배농협","address":"충청남도 천안시 서북구 성환읍 연암율금로 508","source_url":"https://www.nhhanaro.co.kr/nahh_70350.do?boardId=1&categoryDepth=0009&categoryId=70&id=nahh007_010200000000&page=1"},
     {"finance_cd":"0010027601030","finance_nm":"평동농협","address":"광주광역시 광산구 평동로800번길 16","source_url":"https://www.nhhanaro.co.kr/nahh_70095.do?boardId=1&categoryDepth=&categoryId=&id=nahh001_010200000000"},
-    {"finance_cd":"0010027743172","finance_nm":"함창농협","address":"경상북도 상주시 함창읍 함창시장1길 10","source_url":"https://www.nhhanaro.co.kr/nahh_70350.do?boardId=1&categoryDepth=0005&categoryId=66&id=nahh007_010200000000&page=1"}
+    {"finance_cd":"0010027743172","finance_nm":"함창농협","address":"경상북도 상주시 함창읍 함창시장1길 10","source_url":"https://www.nhhanaro.co.kr/nahh_70350.do?boardId=1&categoryDepth=0005&categoryId=66&id=nahh007_010200000000&page=1"},
 
     {"finance_cd":"0010027235811","finance_nm":"동경기인삼농협","address":"경기도 이천시 서이천로 952","source_url":"https://kginsam.nonghyup.com/kginsam/94671/subview.do"},
     {"finance_cd":"0010027207814","finance_nm":"수원원예농협","address":"경기도 수원시 권선구 세권로 243","source_url":"https://www.nhhanaro.co.kr/nahh_70350.do?boardId=1&id=nahh007_010200000000&siteId=nahh007"},
