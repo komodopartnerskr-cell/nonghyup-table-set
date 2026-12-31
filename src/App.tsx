@@ -1529,7 +1529,6 @@ function DetailContent({
 }) {
   const { observations } = detail;
   const [histMetric, setHistMetric] = useState<HistMetric>("roa");
-  const [historyRange, setHistoryRange] = useState<"ALL" | "5Y" | "10Y">("ALL");
 
   const latestByKey = useMemo(() => {
     const map: Record<string, Observation> = {};
@@ -1566,14 +1565,13 @@ function DetailContent({
     return Object.values(byMonth).sort((a: any, b: any) => a.month.localeCompare(b.month));
   }, [observations]);
 
-  // 기본은 보유한 전체 시계열을 사용하고, 필요할 때만 최근 5년/10년으로 좁힌다.
-  const longTermTs = useMemo(() => {
-    if (historyRange === "ALL" || !ts.length) return ts;
-    const latestMonth = String(ts[ts.length - 1].month);
-    const latestYear = Number(latestMonth.slice(0, 4));
-    const cutoff = latestYear - (historyRange === "5Y" ? 4 : 9);
-    return ts.filter((point: any) => Number(String(point.month).slice(0, 4)) >= cutoff);
-  }, [ts, historyRange]);
+  // 실제 관측치가 존재하는 기준월만 표시한다. 없는 분기는 보간하거나 생성하지 않는다.
+  const longTermTs = ts;
+  const formatQuarter = (value: string) => {
+    const month = Number(value.slice(4, 6));
+    const quarter = Math.ceil(month / 3);
+    return `${value.slice(0, 4)} ${quarter}Q`;
+  };
 
   /* 시계열 변화 기여도 (기초 -> 기말) */
   const deltas = useMemo(() => {
@@ -1695,12 +1693,12 @@ function DetailContent({
       {longTermTs.length > 0 && (
         <>
           <div className="detail-section">
-            <div className="history-chart-heading"><div className="section-title">자산 · 부채 · 자본 장기 추이</div><div className="history-range-tabs" aria-label="시계열 기간">{([["ALL","전체"],["10Y","최근 10년"],["5Y","최근 5년"]] as const).map(([key,label]) => <button type="button" key={key} className={historyRange===key?"active":""} onClick={()=>setHistoryRange(key)}>{label}</button>)}</div></div>
+            <div className="history-chart-heading"><div className="section-title">자산 · 부채 · 자본 분기별 추이</div><span className="history-period-note">실제 공시 기준월</span></div>
             <div className="chart-wrap">
               <ResponsiveContainer width="100%" height={220}>
                 <LineChart data={longTermTs} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} vertical={false} />
-                  <XAxis dataKey="month" tickFormatter={(v) => formatMonth(String(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="month" tickFormatter={(v) => formatQuarter(String(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => fmtShortAxis(Number(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={64} />
                   <Tooltip content={<ChartTooltip />} />
                   <Line type="monotone" dataKey="assets" name="자산" stroke="#087F5B" strokeWidth={2.8} dot={{ r: 3 }} />
@@ -1711,12 +1709,12 @@ function DetailContent({
             </div>
           </div>
           <div className="detail-section">
-            <div className="section-title">당기순이익 장기 추이</div>
+            <div className="section-title">당기순이익 분기별 추이</div>
             <div className="chart-wrap">
               <ResponsiveContainer width="100%" height={190}>
                 <BarChart data={longTermTs} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={SW_SAND} vertical={false} />
-                  <XAxis dataKey="month" tickFormatter={(v) => formatMonth(String(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="month" tickFormatter={(v) => formatQuarter(String(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => fmtShortAxis(Number(v))} tick={{ fontSize: 11, fill: SW_INK_SOFT }} axisLine={false} tickLine={false} width={64} />
                   <Tooltip content={<ChartTooltip />} />
                   <Bar dataKey="netIncome" name="당기순이익" fill="#087F5B" radius={[4, 4, 0, 0]} />
