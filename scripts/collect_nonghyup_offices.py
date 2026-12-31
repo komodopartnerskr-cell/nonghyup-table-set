@@ -114,9 +114,6 @@ def discover_next_urls(html: str, current: str):
         u = urllib.parse.urljoin(current, js)
         if urllib.parse.urlparse(u).netloc == urllib.parse.urlparse(BASE).netloc:
             urls.add(u)
-    # Extract query-based paging calls from inline scripts/onclick attributes.
-    for key, val in re.findall(r'''(?:pageNo|page|currentPage)\s*[=:]\s*["']?(\d+)["']?''', html, re.I):
-        pass
     return urls
 
 def load_institutions():
