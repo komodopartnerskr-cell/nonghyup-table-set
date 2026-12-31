@@ -136,7 +136,7 @@ def load_institutions():
                 "sector_cd": row.get("sector_cd"), "sector_nm": row.get("sector_nm"),
                 "region_name": row.get("region_name"), "city_name": row.get("city_name")}
         all_rows.append(item)
-        if not item["existing_address"]:
+        if not item["existing_address"] and "[폐]" not in name:
             missing.append(item)
     if not missing:
         print("[INFO] 주소 누락 기관이 없습니다.")
@@ -144,7 +144,8 @@ def load_institutions():
 
 def main():
     all_rows, missing = load_institutions()
-    print(f"[INFO] D1 기관 {len(all_rows)}개 / 주소 누락 {len(missing)}개")
+    closed_count = sum(1 for row in all_rows if "[폐]" in row["finance_nm"])
+    print(f"[INFO] D1 기관 {len(all_rows)}개 / 폐쇄 기관 제외 {closed_count}개 / 주소 수집 대상 {len(missing)}개")
     if not missing:
         return
 
