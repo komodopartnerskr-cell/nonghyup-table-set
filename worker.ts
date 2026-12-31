@@ -489,9 +489,9 @@ async function handleImport(
           finance_nm = excluded.finance_nm,
           sector_cd = excluded.sector_cd,
           sector_nm = excluded.sector_nm,
-          address = excluded.address,
-          region_name = excluded.region_name,
-          city_name = excluded.city_name,
+          address = COALESCE(excluded.address, institutions.address),
+          region_name = COALESCE(excluded.region_name, institutions.region_name),
+          city_name = COALESCE(excluded.city_name, institutions.city_name),
           updated_at = CURRENT_TIMESTAMP
       `).bind(
         x.finance_cd,
