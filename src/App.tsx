@@ -1632,7 +1632,8 @@ function DetailContent({
     peers: DashboardRow[];
   } | null;
 }) {
-  const { observations } = detail;\n  const institution = detail.institution;
+  const { observations } = detail;
+  const institution = detail.institution;
   const [histMetric, setHistMetric] = useState<HistMetric>("roa");
 
   const latestByKey = useMemo(() => {
