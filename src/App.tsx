@@ -247,7 +247,7 @@ export default function App() {
   useEffect(() => { loadDashboard(false); }, []);
   useEffect(() => {
     let cancelled = false;
-    Promise.all(["farm_households","farm_population","aging_index","total_population"].map(async (metricKey) => {
+    Promise.all(["farm_households","farm_population","aging_index","total_population","average_age","old_age_dependency"].map(async (metricKey) => {
       const params = new URLSearchParams({kind:"regionalIndicators",source:"SGIS_CENSUS",metricKey,limit:"1000"});
       const response = await fetch("/api/db?"+params.toString(),{cache:"no-store"});
       if (!response.ok) throw new Error("지역 통계 조회 실패: "+response.status);
@@ -534,20 +534,53 @@ export default function App() {
   const mergerCandidates = useMemo(() => {
     if (!data) return [];
     const groups=new Map<string,DashboardRow[]>();
-    for(const row of data.institutions){const city=(row.city_name||"").trim(),reg=normalizeRegion(row.region_name, row.city_name);if(!city||!reg)continue;const key=reg+"|"+city;const group=groups.get(key)||[];group.push(row);groups.set(key,group);}
-    const pairs:{a:DashboardRow;b:DashboardRow;score:number;city:string;region:string;assets:number;ni:number;manual?:boolean}[]=[];
-    for(const [key,rows] of groups){if(rows.length<2)continue;const parts=key.split("|"),reg=parts[0],city=parts.slice(1).join("|");for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){const a=rows[i],b=rows[j],aa=valueOf(a,"SQ003:A")??0,ba=valueOf(b,"SQ003:A")??0;if(aa<=0||ba<=0)continue;pairs.push({a,b,score:Math.round(Math.min(aa,ba)/Math.max(aa,ba)*100),city,region:reg,assets:aa+ba,ni:(valueOf(a,"SQ005:A")??0)+(valueOf(b,"SQ005:A")??0)});}}
-    const automatic = pairs.sort((a,b)=>b.score-a.score).slice(0,12);
-    const manual = manualMergerPairs.map(([aCd,bCd]) => {
-      const a=data.institutions.find((r)=>r.finance_cd===aCd);
-      const b=data.institutions.find((r)=>r.finance_cd===bCd);
+    for(const row of data.institutions){
+      const city=(row.city_name||"").trim(), reg=normalizeRegion(row.region_name,row.city_name);
+      if(!city||!reg) continue;
+      const key=reg+"|"+city;
+      const group=groups.get(key)||[]; group.push(row); groups.set(key,group);
+    }
+    const pairs:{a:DashboardRow;b:DashboardRow;score:number;city:string;region:string;assets:number;ni:number;manual?:boolean;reasons:string[];populationChange:number|null;farmChange:number|null;avgNpl:number|null}[]=[];
+    for(const [key,rows] of groups){
+      if(rows.length<2) continue;
+      const [reg,...cityParts]=key.split("|"), city=cityParts.join("|");
+      const regional=regionalChange.find(x=>x.name===reg);
+      const populationChange=regional?.populationChange ?? null;
+      const farmChange=regional?.farmChange ?? null;
+      for(let i=0;i<rows.length;i++) for(let j=i+1;j<rows.length;j++){
+        const a=rows[i],b=rows[j],aa=valueOf(a,"SQ003:A")??0,ba=valueOf(b,"SQ003:A")??0;
+        if(aa<=0||ba<=0) continue;
+        const niA=valueOf(a,"SQ005:A")??0,niB=valueOf(b,"SQ005:A")??0;
+        const nplA=valueOf(a,"SQ007:C"),nplB=valueOf(b,"SQ007:C");
+        const roaA=valueOf(a,"SQ008:C"),roaB=valueOf(b,"SQ008:C");
+        const nplValues=[nplA,nplB].filter((v):v is number=>v!=null);
+        const avgNpl=nplValues.length?nplValues.reduce((x,y)=>x+y,0)/nplValues.length:null;
+        const sizeSimilarity=Math.min(aa,ba)/Math.max(aa,ba);
+        const reasons:string[]=["동일 시·군 생활권 필드"];
+        let score=30;
+        if(populationChange!=null){const pts=populationChange<=-10?15:populationChange<0?10:3;score+=pts;if(populationChange<0)reasons.push("지역 인구 감소");}
+        if(farmChange!=null){const pts=farmChange<=-10?10:farmChange<0?7:2;score+=pts;if(farmChange<0)reasons.push("농가 기반 축소");}
+        const agingRows=regionalContext.filter(x=>x.metric_key==="aging_index"&&x.year===2025&&String(x.adm_cd).slice(0,2)===Object.entries({"서울":"11","부산":"21","대구":"22","인천":"23","광주":"24","대전":"25","울산":"26","세종":"29","경기":"31","강원":"32","충북":"33","충남":"34","전북":"35","전남":"36","경북":"37","경남":"38","제주":"39"}).find(([name])=>name===reg)?.[1]);
+        const aging=agingRows.length?agingRows.reduce((x,y)=>x+y.metric_value,0)/agingRows.length:null;
+        if(aging!=null&&aging>=150){score+=8;reasons.push("고령화 심화 권역");}
+        const weak=(niA<0?1:0)+(niB<0?1:0)+(roaA!=null&&roaA<0?1:0)+(roaB!=null&&roaB<0?1:0);
+        score+=Math.min(15,weak*4);
+        if(weak) reasons.push("수익성·손익 개선 필요");
+        if(avgNpl!=null&&avgNpl>=3){score+=Math.min(12,(avgNpl-2)*3);reasons.push("NPL 부담 확인 필요");}
+        score+=Math.round(sizeSimilarity*10);
+        pairs.push({a,b,score:Math.min(100,Math.round(score)),city,region:reg,assets:aa+ba,ni:niA+niB,reasons,populationChange,farmChange,avgNpl});
+      }
+    }
+    const automatic=pairs.sort((a,b)=>b.score-a.score).slice(0,20);
+    const manual=manualMergerPairs.map(([aCd,bCd])=>{
+      const a=data.institutions.find(r=>r.finance_cd===aCd),b=data.institutions.find(r=>r.finance_cd===bCd);
       if(!a||!b)return null;
       const aa=valueOf(a,"SQ003:A")??0,ba=valueOf(b,"SQ003:A")??0;
-      return {a,b,score:aa>0&&ba>0?Math.round(Math.min(aa,ba)/Math.max(aa,ba)*100):0,city:a.city_name||b.city_name||"지역 미상",region:normalizeRegion(a.region_name)||normalizeRegion(b.region_name)||"권역 미상",assets:aa+ba,ni:(valueOf(a,"SQ005:A")??0)+(valueOf(b,"SQ005:A")??0),manual:true};
+      return {a,b,score:0,city:a.city_name||b.city_name||"지역 미상",region:normalizeRegion(a.region_name,a.city_name)||normalizeRegion(b.region_name,b.city_name)||"권역 미상",assets:aa+ba,ni:(valueOf(a,"SQ005:A")??0)+(valueOf(b,"SQ005:A")??0),manual:true,reasons:["사용자 직접 등록"],populationChange:null,farmChange:null,avgNpl:null};
     }).filter((p):p is NonNullable<typeof p>=>p!==null);
-    const manualKeys = new Set(manual.map((p)=>[p.a.finance_cd,p.b.finance_cd].sort().join("|")));
-    return [...manual,...automatic.filter((p)=>!manualKeys.has([p.a.finance_cd,p.b.finance_cd].sort().join("|")))];
-  },[data,manualMergerPairs]);
+    const manualKeys=new Set(manual.map(p=>[p.a.finance_cd,p.b.finance_cd].sort().join("|")));
+    return [...manual,...automatic.filter(p=>!manualKeys.has([p.a.finance_cd,p.b.finance_cd].sort().join("|")))];
+  },[data,manualMergerPairs,regionalChange,regionalContext]);
 
 
   const structureStats = useMemo(() => {
@@ -722,8 +755,8 @@ export default function App() {
                     <div><span>농가 감소 지역</span><strong>{regionalChange.filter(x=>(x.farmChange??0)<0).length}개</strong></div>
                     <div><span>기준 연도</span><strong>2020 → 2025</strong></div>
                   </div>
-                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>시도</th><th>2025 총인구</th><th>인구 증감률</th><th>2025 농가 수</th><th>농가 증감률</th><th>2025 농가 인구</th></tr></thead><tbody>
-                    {regionalChange.map(x=><tr key={x.name}><td><strong>{x.name}</strong></td><td>{x.latest?fmtNumber(x.latest.population):"—"}</td><td><span className={(x.populationChange??0)<0?"regional-negative":"regional-positive"}>{x.populationChange==null?"—":fmtPercent(x.populationChange,1)}</span></td><td>{x.latest?fmtNumber(x.latest.farmHouseholds):"—"}</td><td><span className={(x.farmChange??0)<0?"regional-negative":"regional-positive"}>{x.farmChange==null?"—":fmtPercent(x.farmChange,1)}</span></td><td>{x.latest?fmtNumber(x.latest.farmPopulation):"—"}</td></tr>)}
+                  <div className="risk-table-wrap"><table className="insight-table"><thead><tr><th>시도</th><th>2025 총인구</th><th>인구 증감률</th><th>2025 농가 수</th><th>농가 증감률</th><th>2025 농가 인구</th><th>고령화지수</th><th>인구 변화</th></tr></thead><tbody>
+                    {regionalChange.map(x=><tr key={x.name}><td><strong>{x.name}</strong></td><td>{x.latest?fmtNumber(x.latest.population):"—"}</td><td><span className={(x.populationChange??0)<0?"regional-negative":"regional-positive"}>{x.populationChange==null?"—":fmtPercent(x.populationChange,1)}</span></td><td>{x.latest?fmtNumber(x.latest.farmHouseholds):"—"}</td><td><span className={(x.farmChange??0)<0?"regional-negative":"regional-positive"}>{x.farmChange==null?"—":fmtPercent(x.farmChange,1)}</span></td><td>{x.latest?fmtNumber(x.latest.farmPopulation):"—"}</td><td>{fmtNumber(x.latest?.agingIndex,1)}</td><td><div className="population-bar"><i style={{width:`${Math.min(100,Math.abs(x.populationChange??0)*5)}%`,background:(x.populationChange??0)<0?"#E16B64":"#159B75"}}/></div></td></tr>)}
                   </tbody></table></div>
                 </>}
                 <p className="risk-disclaimer">SGIS 제공 행정구역 통계를 시도 코드 앞 두 자리 기준으로 합산했습니다. 2020년·2025년 통계의 조사 기준 차이와 행정구역 변동에 유의해야 하며, 인구·농가 감소율만으로 지역소멸을 확정하지 않습니다.</p>
@@ -1249,13 +1282,13 @@ export default function App() {
 
             {tab === "merger" && (
               <div className="bento-stack fade-up">
-                <section className="insight-heading"><div><span className="eyebrow-dark">MERGER SCOUT / FIRST SCREEN</span><h2>합병 검토 후보를 탐색합니다</h2><p>동일 시·군 필드에 속한 조합 중 자산 규모가 비슷한 쌍을 우선 표시합니다.</p></div><div className="insight-heading-meta">{fmtNumber(mergerCandidates.length)}개 후보 표시</div></section>
-                <div className="risk-disclaimer">후보 점수는 두 조합의 자산 규모 유사도만 반영한 1차 탐색 지표입니다. 실제 거리, 조합원 동의, 사업권역, 재무실사, 법률·정책 요건은 반영하지 않았으며 합병 적합성 판단이 아닙니다.</div>
+                <section className="insight-heading"><div><span className="eyebrow-dark">MERGER SCOUT / DATA-DRIVEN</span><h2>인근 생활권 기반 합병 후보 추천</h2><p>동일 시·군에 속한 조합을 우선 묶고 인구·농가 감소, 고령화, 수익성·건전성 및 규모 보완성을 종합 점수화합니다.</p></div><div className="insight-heading-meta">{fmtNumber(mergerCandidates.length)}개 후보 표시</div></section>
+                <div className="risk-disclaimer">추천 점수는 동일 시·군 여부(생활권 대리변수), 2020~2025 인구·농가 변화, 2025 고령화지수, 손익·ROA·NPL 및 자산 규모 보완성을 활용한 1차 스크리닝입니다. 좌표 기반 실제 거리·관할구역 중첩·조합원 의사·사업 실사·법률 요건은 미반영이며, 합병 적합성이나 추진 가능성을 확정하는 점수가 아닙니다.</div>
                 <section className="insight-kpi-grid">
-                  <div className="insight-kpi"><span>1차 후보 쌍</span><strong>{fmtNumber(mergerCandidates.length)}개</strong><small>동일 지역·시군 필드 기준</small></div>
+                  <div className="insight-kpi"><span>1차 추천 후보 쌍</span><strong>{fmtNumber(mergerCandidates.filter(p=>!p.manual).length)}개</strong><small>동일 시·군 필드 기준</small></div>
                   <div className="insight-kpi"><span>표시 후보 합산 자산</span><strong>{fmtKrw(mergerCandidates.reduce((s,p)=>s+p.assets,0))}</strong><small>후보 쌍 단순 합계</small></div>
                   <div className="insight-kpi"><span>적자 포함 후보</span><strong>{fmtNumber(mergerCandidates.filter((p)=>(valueOf(p.a,"SQ005:A")??0)<0||(valueOf(p.b,"SQ005:A")??0)<0).length)}쌍</strong><small>한 곳 이상 적자</small></div>
-                  <div className="insight-kpi"><span>선별 기준</span><strong>규모 유사도</strong><small>행정구역 필드 기준</small></div>
+                  <div className="insight-kpi"><span>추천 기준</span><strong>인구·재무 복합</strong><small>생활권·인구·농가·건전성</small></div>
                 </section>
                 <section className="panel merger-add-panel">
                   <div className="panel-head"><div><h2>합병 후보 직접 추가</h2><p>비교할 두 지역농협을 선택한 뒤 후보로 등록하세요.</p></div></div>
@@ -1277,7 +1310,7 @@ export default function App() {
                   <p className="merger-add-help">직접 추가한 후보는 자동 추천 목록과 별도로 상단에 표시됩니다. 서로 다른 조합을 선택해야 합니다.</p>
                 </section>
                 <section className="panel"><div className="panel-head"><div><h2>합병 후보 페어</h2><p>후보를 선택하면 두 조합의 재무 비교와 가상 합병 결과를 확인할 수 있습니다.</p></div></div>
-                  <div className="candidate-grid">{mergerCandidates.map((p,i)=><div className="candidate-card" key={p.a.finance_cd+"-"+p.b.finance_cd}><div className="candidate-top"><span>{p.manual ? "직접 추가 후보" : `자동 추천 ${i+1}`}</span><strong>{p.score}% 규모 유사</strong></div><div className="candidate-pair"><button onClick={()=>openDetail(p.a.finance_cd)}>{p.a.finance_nm}</button><span>+</span><button onClick={()=>openDetail(p.b.finance_cd)}>{p.b.finance_nm}</button></div><div className="candidate-meta">{p.region} · {p.city} · 합산 자산 {fmtKrw(p.assets)} · 순이익 {fmtKrw(p.ni)}</div><button className="btn btn-primary candidate-action" onClick={()=>{setCompare(new Set([p.a.finance_cd,p.b.finance_cd]));setCompareTab("merger");setShowCompare(true);}}>비교·합병 시뮬레이션 열기 <span>↗</span></button></div>)}
+                  <div className="candidate-grid">{mergerCandidates.map((p,i)=><div className="candidate-card" key={p.a.finance_cd+"-"+p.b.finance_cd}><div className="candidate-top"><span>{p.manual ? "직접 추가 후보" : `추천 ${i+1}`}</span><strong>{p.manual ? "수동 등록" : `${p.score}점 / 100점`}</strong></div><div className="candidate-pair"><button onClick={()=>openDetail(p.a.finance_cd)}>{p.a.finance_nm}</button><span>+</span><button onClick={()=>openDetail(p.b.finance_cd)}>{p.b.finance_nm}</button></div><div className="candidate-meta">{p.region} · {p.city} · 합산 자산 {fmtKrw(p.assets)} · 순이익 {fmtKrw(p.ni)}</div><div className="candidate-reasons">{p.reasons.map(reason=><span key={reason}>{reason}</span>)}</div><div className="candidate-demographics"><span>인구 증감 <b>{p.populationChange==null?"자료 없음":fmtPercent(p.populationChange,1)}</b></span><span>농가 증감 <b>{p.farmChange==null?"자료 없음":fmtPercent(p.farmChange,1)}</b></span><span>평균 NPL <b>{fmtPercent(p.avgNpl,2)}</b></span></div><button className="btn btn-primary candidate-action" onClick={()=>{setCompare(new Set([p.a.finance_cd,p.b.finance_cd]));setCompareTab("merger");setShowCompare(true);}}>비교·합병 시뮬레이션 열기 <span>↗</span></button></div>)}
                   {mergerCandidates.length===0&&<div className="empty">동일 시·군 필드에서 비교 가능한 조합 쌍을 찾지 못했습니다. 지역·시군 데이터의 입력 상태를 확인하세요.</div>}</div>
                 </section>
               </div>
