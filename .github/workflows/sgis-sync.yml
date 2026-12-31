@@ -1,0 +1,41 @@
+name: SGIS regional data sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      years:
+        description: "Census years to collect"
+        required: true
+        default: "2020,2025"
+  schedule:
+    - cron: "20 18 1 * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sgis-regional-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Collect SGIS and import regional indicators
+        env:
+          SGIS_CONSUMER_KEY: ${{ secrets.SGIS_CONSUMER_KEY }}
+          SGIS_CONSUMER_SECRET: ${{ secrets.SGIS_CONSUMER_SECRET }}
+          IMPORT_TOKEN: ${{ secrets.IMPORT_TOKEN }}
+        run: |
+          python scripts/sgis_sync.py \
+            --import-url "https://nonghyuptable.eu.org/api/import" \
+            --years "${{ inputs.years || '2020,2025' }}"
