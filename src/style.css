@@ -5251,3 +5251,53 @@ button { -webkit-tap-highlight-color:transparent; }
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* AI merger recommendation cards: informational, not selectable */
+.candidate-pair-static {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 24px minmax(0,1fr);
+  align-items: center;
+  gap: 9px;
+}
+.candidate-pair-static > span {
+  display: block;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #DCE7F1;
+  border-radius: 9px;
+  background: #F7FAFC;
+  color: #173B57;
+  font-weight: 750;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.candidate-pair-static > b {
+  color: #7A8DA0;
+  text-align: center;
+}
+.candidate-recommendation {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #DCE7F1;
+  border-radius: 10px;
+  background: #F7FAFC;
+  color: #40566B;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.candidate-recommendation > strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #173B57;
+  font-size: 13px;
+}
+.candidate-recommendation ul {
+  margin: 0;
+  padding-left: 17px;
+}
+.candidate-recommendation li + li { margin-top: 3px; }
+@media (max-width: 520px) {
+  .candidate-pair-static { grid-template-columns: minmax(0,1fr) 18px minmax(0,1fr); gap: 5px; }
+  .candidate-pair-static > span { padding: 9px 6px; font-size: 11px; }
+}
