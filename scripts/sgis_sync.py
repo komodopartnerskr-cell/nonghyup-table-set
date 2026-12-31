@@ -204,39 +204,69 @@ def main():
         raise SystemExit("IMPORT_TOKEN이 없어 JSON 파일만 저장했습니다.")
 
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    import_req = urllib.request.Request(
-        args.import_url,
-        data=body,
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + import_token,
-            "User-Agent": "NH-INSIGHT-data-sync/1.0",
-        },
-        method="POST",
-    )
 
-    # The import may take longer for a large batch; retry transient failures.
+    # Prefer the workflow's configured API base URL when available, while
+    # retaining --import-url as a fallback. This avoids losing a full SGIS
+    # collection when one hostname has a temporary DNS resolution failure.
+    api_base = os.getenv("API_BASE_URL", "").strip().rstrip("/")
+    endpoints = []
+    if api_base:
+        endpoints.append(api_base if api_base.endswith("/api/import") else api_base + "/api/import")
+    endpoints.append(args.import_url)
+    endpoints = list(dict.fromkeys(url for url in endpoints if url))
+
     import_error = None
-    for attempt in range(1, 4):
-        try:
-            with urllib.request.urlopen(import_req, timeout=180) as response:
-                result = response.read().decode("utf-8")
-            print("[D1 업로드 응답]", result, flush=True)
-            import_error = None
-            break
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            import_error = exc
-            if attempt < 3:
-                wait_seconds = 10 * attempt
+    uploaded = False
+    for endpoint in endpoints:
+        print(f"[D1 업로드 시도] {endpoint}", flush=True)
+        for attempt in range(1, 7):
+            import_req = urllib.request.Request(
+                endpoint,
+                data=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + import_token,
+                    "User-Agent": "NH-INSIGHT-data-sync/1.0",
+                    "Connection": "close",
+                },
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(import_req, timeout=180) as response:
+                    result = response.read().decode("utf-8")
+                print("[D1 업로드 응답]", result, flush=True)
+                uploaded = True
+                import_error = None
+                break
+            except urllib.error.HTTPError as exc:
+                import_error = exc
+                # Authentication / validation errors will not be fixed by retrying.
+                if exc.code not in (408, 425, 429, 500, 502, 503, 504):
+                    raise RuntimeError(
+                        f"D1 업로드 HTTP {exc.code}: {exc.read().decode('utf-8', errors='replace')[:1000]}"
+                    ) from exc
+                retryable = True
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                import_error = exc
+                retryable = True
+
+            if attempt < 6:
+                wait_seconds = min(10 * (2 ** (attempt - 1)), 60)
                 print(
-                    f"[D1 업로드 재시도 {attempt}/2] {exc} / "
+                    f"[D1 업로드 재시도 {attempt}/5] {import_error} / "
                     f"{wait_seconds}초 후 재요청",
                     flush=True,
                 )
                 time.sleep(wait_seconds)
+        if uploaded:
+            break
+        print(f"[D1 업로드 주소 실패] {endpoint}: {import_error}", flush=True)
 
-    if import_error is not None:
-        raise RuntimeError(f"D1 업로드 실패: {import_error}")
+    if not uploaded:
+        raise RuntimeError(
+            f"모든 D1 업로드 주소 실패. 마지막 오류: {import_error}. "
+            "수집 결과는 data/sgis_regional_payload.json에 저장되어 있습니다."
+        )
 
     print(f"[완료] D1 업로드 요청: {len(rows):,}개 관측치", flush=True)
     print(
