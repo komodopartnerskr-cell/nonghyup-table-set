@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "./components/ui/button";
 import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar,
@@ -282,13 +283,14 @@ export default function App() {
   useEffect(() => { loadDashboard(false); }, []);
   useEffect(() => {
     let cancelled = false;
-    Promise.all(["farm_households","farm_population","aging_index","total_population","average_age","old_age_dependency"].map(async (metricKey) => {
-      const params = new URLSearchParams({kind:"regionalIndicators",source:"SGIS_CENSUS",metricKey,limit:"1000"});
-      const response = await fetch("/api/db?"+params.toString(),{cache:"no-store"});
-      if (!response.ok) throw new Error("지역 통계 조회 실패: "+response.status);
-      const json = await response.json();
-      return (json.data ?? []) as Array<{year:number;adm_cd:string;adm_nm:string;metric_key:string;metric_value:number;unit:string}>;
-    })).then((sets) => { if (!cancelled) setRegionalContext(sets.flat()); })
+    const params = new URLSearchParams({kind:"regionalIndicators",source:"SGIS_CENSUS",limit:"6000"});
+    fetch("/api/db?"+params.toString(),{cache:"default"})
+      .then(async (response) => {
+        if (!response.ok) throw new Error("지역 통계 조회 실패: "+response.status);
+        const json = await response.json();
+        return (json.data ?? []) as Array<{year:number;adm_cd:string;adm_nm:string;metric_key:string;metric_value:number;unit:string}>;
+      })
+      .then((rows) => { if (!cancelled) setRegionalContext(rows); })
       .catch((e) => { if (!cancelled) setRegionalContextError(String(e)); });
     return () => { cancelled = true; };
   }, []);
@@ -1544,22 +1546,24 @@ export default function App() {
         </div>
       )}
 
-      {detailCd && (
-        <div className="overlay fade-in" onClick={() => { setDetailCd(null); setDetail(null); setDetailError(null); }}>
-          <div className="sheet slide-left" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-header">
+      {detailCd && createPortal(
+        <div className="overlay detail-overlay fade-in" onClick={() => { setDetailCd(null); setDetail(null); setDetailError(null); }}>
+          <div className="sheet slide-left detail-sheet" role="dialog" aria-modal="true" aria-label="농협 상세정보" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-header detail-sheet-header">
               <div className="detail-sheet-heading">
-                <div className="sheet-title">{data?.institutions.find((r) => r.finance_cd === detailCd)?.finance_nm ?? detail?.institution?.finance_nm ?? "농협 상세정보"}</div>
-                <div className="sheet-sub">{data?.institutions.find((r) => r.finance_cd === detailCd)?.region_name ?? detail?.institution?.region_name ?? ""}{data?.institutions.find((r) => r.finance_cd === detailCd)?.city_name ? ` · ${data.institutions.find((r) => r.finance_cd === detailCd)?.city_name}` : detail?.institution?.city_name ? ` · ${detail.institution.city_name}` : ""}</div>
+                <div className="detail-sheet-eyebrow">NH INSIGHT · INSTITUTION PROFILE</div>
+                <div className="sheet-title">{detail?.institution?.finance_nm ?? data?.institutions.find((r) => r.finance_cd === detailCd)?.finance_nm ?? "농협 상세정보"}</div>
+                <div className="sheet-sub">{detail?.institution?.region_name ?? data?.institutions.find((r) => r.finance_cd === detailCd)?.region_name ?? ""}{(detail?.institution?.city_name ?? data?.institutions.find((r) => r.finance_cd === detailCd)?.city_name) ? ` · ${detail?.institution?.city_name ?? data?.institutions.find((r) => r.finance_cd === detailCd)?.city_name}` : ""}</div>
                 <div className="detail-sheet-code"><span>기관코드</span><strong>{detailCd}</strong></div>
               </div>
-              <button className="icon-btn" onClick={() => { setDetailCd(null); setDetail(null); setDetailError(null); }}>✕</button>
+              <button className="icon-btn" aria-label="상세정보 닫기" onClick={() => { setDetailCd(null); setDetail(null); setDetailError(null); }}>✕</button>
             </div>
             {detailLoading && <div className="detail-loading"><div className="loader" /></div>}
             {detailError && <div className="error-banner">{detailError}</div>}
             {detail && <DetailContent detail={detail} peerContext={peerContext} />}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {showCompare && compareRows.length >= 2 && data && (
