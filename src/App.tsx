@@ -102,6 +102,29 @@ function percentileScore(values: number[], target: number | null, lowerIsBetter 
   if (target == null || !Number.isFinite(target) || !values.length) return null;
   return Math.round((values.filter((v) => lowerIsBetter ? v > target : v < target).length / values.length) * 100);
 }
+
+function pearsonCorrelation(xs: number[], ys: number[]): number | null {
+  if (xs.length !== ys.length || xs.length < 3) return null;
+  const mx = xs.reduce((a,b)=>a+b,0)/xs.length;
+  const my = ys.reduce((a,b)=>a+b,0)/ys.length;
+  const numerator = xs.reduce((s,x,i)=>s+(x-mx)*(ys[i]-my),0);
+  const dx = xs.reduce((s,x)=>s+(x-mx)**2,0);
+  const dy = ys.reduce((s,y)=>s+(y-my)**2,0);
+  return dx > 0 && dy > 0 ? numerator / Math.sqrt(dx*dy) : null;
+}
+function linearRegression(xs: number[], ys: number[]) {
+  if (xs.length !== ys.length || xs.length < 3) return null;
+  const mx=xs.reduce((a,b)=>a+b,0)/xs.length, my=ys.reduce((a,b)=>a+b,0)/ys.length;
+  const variance=xs.reduce((s,x)=>s+(x-mx)**2,0);
+  if (variance===0) return null;
+  const slope=xs.reduce((s,x,i)=>s+(x-mx)*(ys[i]-my),0)/variance;
+  const intercept=my-slope*mx;
+  const predicted=xs.map(x=>intercept+slope*x);
+  const ssRes=ys.reduce((s,y,i)=>s+(y-predicted[i])**2,0);
+  const ssTot=ys.reduce((s,y)=>s+(y-my)**2,0);
+  return {slope,intercept,r2:ssTot>0?1-ssRes/ssTot:null};
+}
+
 function assetTier(value: number): string {
   if (value >= 10000) return "초대형";
   if (value >= 5000) return "대형";
@@ -412,6 +435,37 @@ export default function App() {
       return {name,old,latest,populationChange,farmChange};
     }).filter(x=>x.latest||x.old).sort((a,b)=>(a.populationChange??0)-(b.populationChange??0));
   },[regionalSummary]);
+
+  const regionalModelRows = useMemo(() => {
+    return regionalChange.flatMap((item) => {
+      if (!item.old || !item.latest || item.old.population <= 0 || item.old.farmHouseholds <= 0) return [];
+      const financial = analyticsPoints.filter((p) => p.region === item.name);
+      const npl = financial.map((p) => p.npl).filter((v): v is number => v != null && Number.isFinite(v));
+      const roa = financial.map((p) => p.roa).filter((v): v is number => v != null && Number.isFinite(v));
+      const populationCagr = (Math.pow(item.latest.population / item.old.population, 1 / 5) - 1) * 100;
+      const farmCagr = (Math.pow(item.latest.farmHouseholds / item.old.farmHouseholds, 1 / 5) - 1) * 100;
+      return [{
+        name: item.name,
+        populationChange: item.populationChange ?? 0,
+        farmChange: item.farmChange ?? 0,
+        population2030: Math.max(0, item.latest.population * Math.pow(1 + populationCagr / 100, 5)),
+        farmHouseholds2030: Math.max(0, item.latest.farmHouseholds * Math.pow(1 + farmCagr / 100, 5)),
+        avgNpl: npl.length ? npl.reduce((a,b)=>a+b,0)/npl.length : null,
+        avgRoa: roa.length ? roa.reduce((a,b)=>a+b,0)/roa.length : null,
+        institutionCount: financial.length,
+      }];
+    });
+  }, [regionalChange, analyticsPoints]);
+
+  const regionalRegression = useMemo(() => {
+    const rows=regionalModelRows.filter((r)=>r.avgNpl!=null);
+    const xs=rows.map((r)=>r.populationChange), ys=rows.map((r)=>r.avgNpl as number);
+    const fit=linearRegression(xs,ys);
+    const corr=pearsonCorrelation(xs,ys);
+    if(!fit || corr==null) return {rows,fit:null,corr:null,line:[] as Array<{x:number;y:number}>};
+    const min=Math.min(...xs),max=Math.max(...xs);
+    return {rows,fit,corr,line:[{x:min,y:fit.intercept+fit.slope*min},{x:max,y:fit.intercept+fit.slope*max}]};
+  },[regionalModelRows]);
 
   const tierStats = useMemo(() => {
     const tiers = [
