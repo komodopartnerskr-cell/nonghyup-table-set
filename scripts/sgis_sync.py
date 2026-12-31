@@ -44,19 +44,6 @@ def get_json(url, params, label):
                 raw = response.read()
             return json.loads(raw.decode("utf-8"))
 
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
-            last_error = exc
-            if attempt < MAX_ATTEMPTS:
-                wait_seconds = min(5 * (2 ** (attempt - 1)), 60)
-                print(
-                    f"[재시도 {attempt}/{MAX_ATTEMPTS - 1}] {label}: "
-                    f"{exc} / {wait_seconds}초 후 재요청",
-                    flush=True,
-                )
-                time.sleep(wait_seconds)
-            else:
-                break
-
         except urllib.error.HTTPError as exc:
             last_error = exc
             if exc.code not in (408, 425, 429, 500, 502, 503, 504):
@@ -69,6 +56,19 @@ def get_json(url, params, label):
                     flush=True,
                 )
                 time.sleep(wait_seconds)
+
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            last_error = exc
+            if attempt < MAX_ATTEMPTS:
+                wait_seconds = min(5 * (2 ** (attempt - 1)), 60)
+                print(
+                    f"[재시도 {attempt}/{MAX_ATTEMPTS - 1}] {label}: "
+                    f"{exc} / {wait_seconds}초 후 재요청",
+                    flush=True,
+                )
+                time.sleep(wait_seconds)
+            else:
+                break
 
     raise RuntimeError(f"{label}: {MAX_ATTEMPTS}회 요청 실패: {last_error}")
 
