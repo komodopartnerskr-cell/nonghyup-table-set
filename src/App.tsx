@@ -796,6 +796,7 @@ export default function App() {
       <header className="top-bar">
         <div className="top-bar-inner">
           <div className="sidebar-brand"><div className="sidebar-brand-mark"><img src="/nh-insight-mark.svg" alt="" /></div><div className="sidebar-brand-copy"><strong>NH INSIGHT</strong><span>NATIONAL AGRICULTURAL FINANCE INTELLIGENCE</span></div></div>
+          <div className="sidebar-section-label">MAIN MENU</div>
           <nav className="nav-tabs" role="tablist">
             <Button variant={tab === "overview" ? "secondary" : "ghost"} size="sm" className={`nav-tab ${tab === "overview" ? "active" : ""}`} onClick={() => setTab("overview")}>전국 현황</Button>
             <Button variant={tab === "analytics" ? "secondary" : "ghost"} size="sm" className={`nav-tab ${tab === "analytics" ? "active" : ""}`} onClick={() => setTab("analytics")}>재무 분석</Button>
