@@ -1,86 +1,79 @@
 #!/usr/bin/env python3
-"""Collect local Nonghyup head-office addresses from NH branch directory and sync to D1.
+"""Collect missing local-cooperative addresses from NH's official directory.
 
-The source directory lists branches, not just cooperatives. We therefore only accept
-an exact institution-name match (optionally followed by 본점/본소/본부), and never
-guess a head-office address from a similarly named branch.
+Safety rules:
+- Only institutions with a blank address are candidates.
+- Match normalized names exactly; ambiguous names/addresses go to review.
+- Never replace an existing address or touch financial observations.
+- Require every official directory page to be fetched and validated before D1 import.
 """
 from __future__ import annotations
-
-import csv
-import json
-import os
-import re
-import sys
-import time
-import urllib.parse
-import urllib.request
-import http.cookiejar
-from collections import deque
+import csv, http.cookiejar, json, os, re, sys, time, urllib.parse, urllib.request
+from collections import defaultdict
 from pathlib import Path
 from html.parser import HTMLParser
 
-BASE = "https://www.nonghyup.com"
 START_URL = "https://www.nonghyup.com/introduce/organization/nhInfo.do"
 API = os.getenv("API_BASE_URL", "https://nonghyup-table-set.komodopartnerskr.workers.dev").rstrip("/")
 TOKEN = os.getenv("IMPORT_TOKEN", "")
-ARTIFACT_DIR = Path("artifacts")
-OUT_DIR = Path("office-location-output")
-OUT_DIR.mkdir(exist_ok=True)
-
+OUT = Path("office-location-output")
+OUT.mkdir(exist_ok=True)
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; NHInsightDataCollector/1.0; +https://github.com/komodopartnerskr-cell/nonghyup-table-set)",
-    "Accept": "text/html,application/xhtml+xml",
+    "User-Agent": "Mozilla/5.0 (compatible; NHInsightDataCollector/2.0; +https://github.com/komodopartnerskr-cell/nonghyup-table-set)",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
 }
+JAR = http.cookiejar.CookieJar()
+OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(JAR))
 
-def clean(s: str) -> str:
+def clean(s):
     return re.sub(r"\s+", " ", (s or "").replace("\xa0", " ")).strip()
 
-def norm_name(s: str) -> str:
+def norm_name(s):
     s = clean(s)
     s = re.sub(r"\([^)]*\)", "", s)
     s = re.sub(r"\s+", "", s)
     s = re.sub(r"(본점|본소|본부)$", "", s)
     return re.sub(r"[^0-9A-Za-z가-힣]", "", s)
 
-COOKIE_JAR = http.cookiejar.CookieJar()
-OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(COOKIE_JAR))
-
-def get(url: str, form: dict | None = None) -> str:
-    last_error = None
-    for attempt in range(1, 5):
+def request_html(url, form=None, attempts=8):
+    last = None
+    for attempt in range(1, attempts + 1):
         try:
-            data = urllib.parse.urlencode(form).encode("utf-8") if form is not None else None
-            req = urllib.request.Request(url, data=data, headers={
-                **HEADERS,
-                "Referer": START_URL,
-                "Content-Type": "application/x-www-form-urlencoded" if data is not None else "text/html",
-            }, method="POST" if data is not None else "GET")
-            with OPENER.open(req, timeout=40) as r:
-                raw = r.read()
-                charset = r.headers.get_content_charset() or "utf-8"
-            return raw.decode(charset, errors="replace")
-        except Exception as e:
-            last_error = e
-            print(f"[RETRY] 페이지 요청 {attempt}/4 실패: {url} / {e}")
-            time.sleep(attempt * 2)
-    raise RuntimeError(f"공식 사이트 접속 실패: {url} / {last_error}")
+            body = urllib.parse.urlencode(form).encode("utf-8") if form is not None else None
+            headers = dict(HEADERS)
+            headers["Referer"] = START_URL
+            if body is not None:
+                headers["Content-Type"] = "application/x-www-form-urlencoded"
+            req = urllib.request.Request(url, data=body, headers=headers, method="POST" if body is not None else "GET")
+            with OPENER.open(req, timeout=60) as response:
+                raw = response.read()
+                charset = response.headers.get_content_charset() or "utf-8"
+            html = raw.decode(charset, errors="replace")
+            if len(html) < 3000:
+                raise RuntimeError(f"응답 HTML이 비정상적으로 짧음({len(html)}자)")
+            return html
+        except Exception as exc:
+            last = exc
+            wait = min(30, attempt * 3)
+            print(f"[RETRY] {attempt}/{attempts}: {exc} / {wait}s 후 재시도", flush=True)
+            if attempt < attempts:
+                time.sleep(wait)
+    raise RuntimeError(f"공식 주소 페이지 요청 최종 실패: {last}")
 
-class TableParser(HTMLParser):
+class Rows(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.rows = []
-        self.row = None
-        self.cell = None
-        self.in_table = False
+        self.rows, self.row, self.cell = [], None, None
     def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
         if tag == "tr":
             self.row = []
         elif tag in ("td", "th") and self.row is not None:
             self.cell = []
         elif tag == "br" and self.cell is not None:
             self.cell.append(" ")
+    def handle_data(self, data):
+        if self.cell is not None:
+            self.cell.append(data)
     def handle_endtag(self, tag):
         if tag in ("td", "th") and self.cell is not None and self.row is not None:
             self.row.append(clean("".join(self.cell)))
@@ -89,21 +82,15 @@ class TableParser(HTMLParser):
             if self.row:
                 self.rows.append(self.row)
             self.row = None
-    def handle_data(self, data):
-        if self.cell is not None:
-            self.cell.append(data)
 
-def extract_rows(html: str):
-    p = TableParser()
-    p.feed(html)
-    out = []
-    for cells in p.rows:
-        # NH official organization page: cooperative name, postal code, address, phone, homepage.
+def extract(html):
+    parser = Rows()
+    parser.feed(html)
+    found = []
+    for cells in parser.rows:
         if len(cells) < 4:
             continue
-        name = clean(cells[0])
-        address = clean(cells[2])
-        phone = clean(cells[3])
+        name, address, phone = clean(cells[0]), clean(cells[2]), clean(cells[3])
         if not name or not address:
             continue
         if not re.search(r"(특별시|광역시|특별자치시|특별자치도|도)\s", address):
@@ -112,169 +99,132 @@ def extract_rows(html: str):
             continue
         if not re.search(r"(농협|축협|원예농협|낙농농협)", name):
             continue
-        out.append({"office_name": name, "address": address, "phone": phone, "raw": cells})
-    return out
-
-def discover_next_urls(html: str, current: str):
-    urls = set()
-    # Pagination anchors and javascript links.
-    for href in re.findall(r'''href\s*=\s*["']([^"']+)["']''', html, re.I):
-        if "list_branch.jsp" in href or re.search(r"(page|pageNo|currentPage)", href, re.I):
-            u = urllib.parse.urljoin(current, href)
-            if urllib.parse.urlparse(u).netloc in {"www.nonghyup.com", "nonghyup.com"}:
-                urls.add(u)
-    for js in re.findall(r'''(?:location\.href|location)\s*=\s*["']([^"']+)["']''', html, re.I):
-        u = urllib.parse.urljoin(current, js)
-        if urllib.parse.urlparse(u).netloc == urllib.parse.urlparse(BASE).netloc:
-            urls.add(u)
-    return urls
+        found.append({"office_name": name, "address": address, "phone": phone})
+    return found, parser.rows
 
 def load_institutions():
-    # Read the live institution master from D1 API. Do not depend on optional
-    # regional artifact files, which may not exist in the default checkout.
-    url = API + "/api/db?kind=institutions&limit=10000"
-    req = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=60) as r:
-        payload = json.loads(r.read().decode("utf-8"))
+    req = urllib.request.Request(API + "/api/db?kind=institutions&limit=10000", headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=60) as response:
+        payload = json.loads(response.read().decode("utf-8"))
     rows = payload.get("data") or []
-    by_name = {}
-    for x in rows:
-        cd, name = x.get("finance_cd"), clean(x.get("finance_nm", ""))
-        if cd and name:
-            by_name[norm_name(name)] = {
-                "finance_cd": cd,
-                "finance_nm": name,
-                "existing_address": clean(x.get("address", "")),
-            }
-    if not by_name:
-        raise RuntimeError("D1 /api/db에서 FISIS 기관 목록을 가져오지 못했습니다.")
-    return by_name
+    if not rows:
+        raise RuntimeError("D1 기관 마스터가 비어 있습니다.")
+    all_rows, missing = [], []
+    for row in rows:
+        cd, name = row.get("finance_cd"), clean(row.get("finance_nm"))
+        if not cd or not name:
+            continue
+        item = {"finance_cd": cd, "finance_nm": name, "existing_address": clean(row.get("address"))}
+        all_rows.append(item)
+        if not item["existing_address"]:
+            missing.append(item)
+    if not missing:
+        print("[INFO] 주소 누락 기관이 없습니다.")
+    return all_rows, missing
 
 def main():
-    by_name = load_institutions()
-    print(f"[INFO] D1 기관명 {len(by_name)}개 로드")
-
-    # NH page pagination is a POST form submission, not a URL link.
-    # The page's own JavaScript sets pageIndex and submits #frm.
-    first_html = get(START_URL)
-    page_numbers = sorted({int(x) for x in re.findall(
-        r"fn_psad_select_brdList\((\d+)\)", first_html
-    )})
-    last_page = max(page_numbers or [1])
-    print(f"[INFO] 공식 페이지네이션 확인: 1~{last_page}페이지")
-
-    p = TableParser()
-    p.feed(first_html)
-    onclicks = re.findall(r"""onclick\s*=\s*["']([^"']+)["']""", first_html, re.I)
-    scripts = re.findall(r"""<script[^>]+src\s*=\s*["']([^"']+)["']""", first_html, re.I)
-    (OUT_DIR / "source_page_debug.html").write_text(first_html, encoding="utf-8")
-    (OUT_DIR / "pagination_debug.json").write_text(json.dumps({
-        "rows": p.rows[:8], "onclicks": onclicks[:80], "scripts": scripts[:80],
-        "pagination_method": "POST form #frm; pageIndex",
-        "last_page": last_page,
-    }, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[DEBUG] 공식 HTML {len(first_html)}자 / 테이블 행 {len(p.rows)}개 / onclick {len(onclicks)}개")
-
-    records = {}
-    page_fingerprints = set()
-    failed_pages = []
-    completed_pages = []
-    for page_no in range(1, last_page + 1):
-        try:
-            html = first_html if page_no == 1 else get(START_URL, {
-                "pageIndex": str(page_no),
-                "checkCcwnm": "",
-                "indexRegion": "entire",
-                "searchCcwnm": "",
-                "searchWrd": "",
-            })
-        except Exception as e:
-            failed_pages.append({"page": page_no, "error": str(e)})
-            print(f"[WARN] {page_no}페이지 요청 실패: {e}")
-            continue
-
-        completed_pages.append(page_no)  # A valid page may legitimately contain zero qualifying rows.
-        rows = extract_rows(html)
-        fingerprint = tuple((x["office_name"], x["address"]) for x in rows)
-        if rows and page_no > 1 and fingerprint in page_fingerprints:
-            failed_pages.append({"page": page_no, "error": "이전 페이지와 동일한 데이터 반환"})
-            print(f"[ERROR] {page_no}페이지가 앞 페이지와 동일하여 중단")
-            break
-        if rows:
-            page_fingerprints.add(fingerprint)
-        for row in rows:
-            key = (norm_name(row["office_name"]), row["address"])
-            records[key] = row
-        print(f"[PAGE] {page_no}/{last_page} / 추출 {len(rows)}행 / 누적 고유 {len(records)}행")
-        time.sleep(0.2)
-
-    (OUT_DIR / "collection_diagnostics.json").write_text(json.dumps({
-        "expected_pages": last_page,
-        "completed_pages": len(completed_pages),
-        "completed_page_numbers": completed_pages,
-        "nonempty_unique_page_fingerprints": len(page_fingerprints),
-        "unique_rows": len(records),
-        "failed_pages": failed_pages,
-    }, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    matched, review = [], []
-    for row in records.values():
-        office_norm = norm_name(row["office_name"])
-        # Exact normalized match only; allow official suffixes already removed by norm_name.
-        inst = by_name.get(office_norm)
-        if inst:
-            matched.append({**inst, "address": row["address"], "office_name": row["office_name"],
-                            "phone": row["phone"], "location_source": "NH_TTMAP_OFFICIAL"})
-    # A cooperative may have multiple matching records; prefer one explicitly marked 본점/본소.
-    best = {}
-    for x in matched:
-        cd = x["finance_cd"]
-        rank = 0 if re.search(r"본점|본소", x["office_name"]) else 1
-        if cd not in best or rank < best[cd]["_rank"]:
-            best[cd] = {**x, "_rank": rank}
-    matched = [{k:v for k,v in x.items() if k != "_rank"} for x in best.values()]
-
-    matched_codes = {x["finance_cd"] for x in matched}
-    for n, inst in by_name.items():
-        if inst["finance_cd"] not in matched_codes:
-            review.append({"finance_cd": inst["finance_cd"], "finance_nm": inst["finance_nm"],
-                           "reason": "공식 영업점 목록에서 정확한 본점명 매칭 실패"})
-
-    matched.sort(key=lambda x: x["finance_nm"])
-    with (OUT_DIR / "nonghyup_head_offices.csv").open("w", newline="", encoding="utf-8-sig") as f:
-        w = csv.DictWriter(f, fieldnames=["finance_cd","finance_nm","existing_address","office_name","address","phone","location_source"])
-        w.writeheader(); w.writerows(matched)
-    (OUT_DIR / "unmatched_institutions.json").write_text(json.dumps(review, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    print(f"[RESULT] 공식 목록 행 {len(records)} / 주소 매칭 {len(matched)} / 미매칭 {len(review)}")
-    if failed_pages or len(completed_pages) != last_page:
-        raise RuntimeError(f"페이지네이션 검증 실패: 완료 {len(completed_pages)}/{last_page}, 실패 {len(failed_pages)}. D1 반영 중단")
-    if len(records) < 100:
-        raise RuntimeError("수집 고유 행이 100개 미만입니다. D1 반영을 중단합니다.")
-    if not matched:
-        raise RuntimeError("FISIS 기관명과 일치하는 본점 주소가 없습니다. D1 반영을 중단합니다.")
-
-    if not TOKEN:
-        print("[WARN] IMPORT_TOKEN 없음: CSV만 생성하고 D1 반영은 생략")
+    all_rows, missing = load_institutions()
+    print(f"[INFO] D1 기관 {len(all_rows)}개 / 주소 누락 {len(missing)}개")
+    if not missing:
         return
-    # Import only the institution metadata. Never send observations from this workflow.
+
+    first = request_html(START_URL)
+    page_numbers = [int(x) for x in re.findall(r"fn_psad_select_brdList\((\d+)\)", first)]
+    last_page = max(page_numbers or [1])
+    print(f"[INFO] 농협 공식 주소목록 페이지: 1~{last_page}")
+
+    (OUT / "source_page_debug.html").write_text(first, encoding="utf-8")
+    all_records, fingerprints, failed = {}, set(), []
+    for page in range(1, last_page + 1):
+        try:
+            html = first if page == 1 else request_html(START_URL, {
+                "pageIndex": str(page), "checkCcwnm": "", "indexRegion": "entire",
+                "searchCcwnm": "", "searchWrd": "",
+            })
+            rows, raw_rows = extract(html)
+            fingerprint = tuple(sorted((x["office_name"], x["address"]) for x in rows))
+            if page > 1 and fingerprint and fingerprint in fingerprints:
+                raise RuntimeError("이전 페이지와 동일한 결과가 반환됨(페이지 이동 실패 가능성)")
+            if fingerprint:
+                fingerprints.add(fingerprint)
+            for row in rows:
+                all_records[(norm_name(row["office_name"]), row["address"])] = row
+            print(f"[PAGE] {page}/{last_page}: {len(rows)}개 주소 / 누적 {len(all_records)}", flush=True)
+            time.sleep(0.25)
+        except Exception as exc:
+            failed.append({"page": page, "error": str(exc)})
+            print(f"[PAGE-ERROR] {page}/{last_page}: {exc}", flush=True)
+
+    diagnostics = {
+        "expected_pages": last_page, "completed_pages": last_page - len(failed),
+        "unique_offices": len(all_records), "failed_pages": failed,
+    }
+    (OUT / "collection_diagnostics.json").write_text(json.dumps(diagnostics, ensure_ascii=False, indent=2), encoding="utf-8")
+    if failed:
+        raise RuntimeError(f"공식 페이지 수집 검증 실패: {len(failed)}페이지 누락. D1 반영하지 않음")
+
+    targets_by_name = defaultdict(list)
+    for inst in missing:
+        targets_by_name[norm_name(inst["finance_nm"])].append(inst)
+    sources_by_name = defaultdict(list)
+    for row in all_records.values():
+        sources_by_name[norm_name(row["office_name"])].append(row)
+
+    accepted, review = [], []
+    for key, targets in targets_by_name.items():
+        source_rows = sources_by_name.get(key, [])
+        unique_addresses = {x["address"] for x in source_rows}
+        if len(targets) != 1:
+            for target in targets:
+                review.append({**target, "reason": "동일 정규화 기관명이 D1에 복수 존재"})
+            continue
+        if not source_rows:
+            review.append({**targets[0], "reason": "공식 주소목록 정확한 기관명 매칭 없음"})
+            continue
+        if len(unique_addresses) > 1:
+            main_rows = [x for x in source_rows if re.search(r"(본점|본소|본부)", x["office_name"])]
+            main_addresses = {x["address"] for x in main_rows}
+            if len(main_addresses) == 1:
+                chosen = next(x for x in main_rows if x["address"] in main_addresses)
+            else:
+                review.append({**targets[0], "reason": "동일 기관명에 복수 주소 존재", "candidate_addresses": sorted(unique_addresses)})
+                continue
+        else:
+            chosen = source_rows[0]
+        accepted.append({
+            "finance_cd": targets[0]["finance_cd"], "finance_nm": targets[0]["finance_nm"],
+            "address": chosen["address"], "office_name": chosen["office_name"],
+            "phone": chosen["phone"], "location_source": "NH_OFFICIAL_NHINFO",
+        })
+
+    fields = ["finance_cd", "finance_nm", "address", "office_name", "phone", "location_source"]
+    with (OUT / "verified_missing_addresses.csv").open("w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.DictWriter(f, fieldnames=fields); writer.writeheader(); writer.writerows(accepted)
+    (OUT / "address_review.json").write_text(json.dumps(review, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[RESULT] 공식 주소 {len(all_records)}개 / 자동 매칭 {len(accepted)}개 / 검토 {len(review)}개")
+
+    if not accepted:
+        print("[WARN] 자동 매칭 주소가 없어 D1 변경 없음")
+        return
+    if not TOKEN:
+        raise RuntimeError("IMPORT_TOKEN이 없어 D1 반영을 중단합니다.")
+    # Import only address fields for blank-address institutions; observations are untouched.
     payload = {"institutions": [
-        {"finance_cd": x["finance_cd"], "finance_nm": x["finance_nm"],
-         "address": x["address"], "region_name": "", "city_name": ""}
-        for x in matched
+        {"finance_cd": x["finance_cd"], "finance_nm": x["finance_nm"], "address": x["address"]}
+        for x in accepted
     ], "observations": []}
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(API + "/api/import", data=data, headers={
         "Content-Type": "application/json", "Authorization": f"Bearer {TOKEN}",
-        "User-Agent": HEADERS["User-Agent"]
+        "User-Agent": HEADERS["User-Agent"],
     }, method="POST")
-    with urllib.request.urlopen(req, timeout=180) as r:
-        result = json.loads(r.read().decode("utf-8"))
-    print(f"[D1] 기관 주소 반영 결과: {result}")
+    with urllib.request.urlopen(req, timeout=180) as response:
+        result = json.loads(response.read().decode("utf-8"))
+    print(f"[D1] 주소 반영 결과: {result}")
 
 if __name__ == "__main__":
     try:
         main()
-    except Exception as e:
-        print(f"[ERROR] {e}", file=sys.stderr)
+    except Exception as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
         sys.exit(1)
