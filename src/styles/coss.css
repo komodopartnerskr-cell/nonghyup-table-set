@@ -271,3 +271,48 @@ body {overflow-x:hidden}
   .hero-action.ghost {grid-column:1/-1}
   .insight-heading {flex-direction:column;gap:8px}
 }
+
+
+/* NH INSIGHT modern refinement + demographic readability */
+:root{--color-ink:#10243e;--color-ink-soft:#65758b;--color-sage-deep:#087f68;--color-sand:#f3f6fa;--color-sand-deep:#e4eaf1;--shadow-ambient:0 12px 34px rgba(16,36,62,.07)}
+.app{background:#f5f7fb}
+.top-bar{backdrop-filter:blur(18px);background:rgba(255,255,255,.92);border-bottom:1px solid #e7edf4}
+.panel,.insight-kpi,.spark-card,.analytics-toolbar{border-color:#e5ebf2;box-shadow:0 5px 20px rgba(20,42,72,.035);border-radius:16px}
+.panel{padding:clamp(16px,2vw,24px)}
+.panel-head h2{letter-spacing:-.035em}
+.workspace-page-heading{margin-bottom:22px}
+.workspace-overline,.eyebrow-dark{letter-spacing:.12em}
+.population-dashboard{overflow:hidden}
+.population-dashboard .panel-head{align-items:center}
+.regional-intel-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.regional-intel-kpis>div{background:#f7f9fc;border:1px solid #e8edf4;border-radius:12px;padding:14px 16px;min-width:0}
+.regional-intel-kpis span{display:block;color:#718096;font-size:12px;margin-bottom:6px}
+.regional-intel-kpis strong{font-size:clamp(16px,1.5vw,21px);letter-spacing:-.03em;color:#10243e;font-variant-numeric:tabular-nums}
+.risk-table-wrap{width:100%;overflow-x:auto;border:1px solid #e8edf4;border-radius:12px}
+.insight-table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0;background:#fff}
+.insight-table thead th{position:sticky;top:0;background:#f7f9fc;color:#66758a;font-size:11px;font-weight:700;letter-spacing:.02em;padding:13px 14px;white-space:nowrap;border-bottom:1px solid #e8edf4}
+.insight-table tbody td{padding:13px 14px;border-bottom:1px solid #eef2f6;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.insight-table tbody tr:last-child td{border-bottom:0}
+.insight-table tbody tr:hover{background:#f8fbff}
+.population-bar{width:76px;height:6px;background:#edf1f6;border-radius:9px;overflow:hidden}
+.population-bar i{display:block;height:100%;border-radius:9px}
+.candidate-card{border:1px solid #e3eaf2;border-radius:16px;background:linear-gradient(160deg,#fff,#f9fbfd);box-shadow:0 8px 24px rgba(18,40,68,.045);padding:20px;min-width:0}
+.candidate-top strong{font-variant-numeric:tabular-nums}
+.candidate-reasons{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.candidate-reasons span{font-size:11px;color:#176b58;background:#eaf6f1;border:1px solid #d6eee4;border-radius:999px;padding:5px 9px}
+.candidate-demographics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 0;border-top:1px solid #e8edf4;border-bottom:1px solid #e8edf4;margin-bottom:14px}
+.candidate-demographics span{font-size:11px;color:#738197;min-width:0}
+.candidate-demographics b{display:block;color:#142a45;font-size:13px;margin-top:4px;font-variant-numeric:tabular-nums}
+.candidate-pair button{min-width:0;overflow-wrap:anywhere}
+@media(max-width:760px){
+ .regional-intel-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .regional-intel-kpis>div{padding:11px}
+ .insight-table{min-width:720px}
+ .candidate-demographics{grid-template-columns:1fr}
+ .candidate-card{padding:15px}
+ .panel-head{flex-wrap:wrap}
+}
+@media(max-width:420px){
+ .regional-intel-kpis strong{font-size:16px}
+ .candidate-pair{gap:6px}
+}
