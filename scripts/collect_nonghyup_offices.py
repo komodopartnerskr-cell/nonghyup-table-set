@@ -114,7 +114,7 @@ def load_institutions():
         cd, name = row.get("finance_cd"), clean(row.get("finance_nm"))
         if not cd or not name:
             continue
-        item = {"finance_cd": cd, "finance_nm": name, "existing_address": clean(row.get("address"))}
+        item = {"finance_cd": cd, "finance_nm": name, "existing_address": clean(row.get("address")),\n                "sector_cd": row.get("sector_cd"), "sector_nm": row.get("sector_nm"),\n                "region_name": row.get("region_name"), "city_name": row.get("city_name")}
         all_rows.append(item)
         if not item["existing_address"]:
             missing.append(item)
@@ -194,7 +194,7 @@ def main():
         accepted.append({
             "finance_cd": targets[0]["finance_cd"], "finance_nm": targets[0]["finance_nm"],
             "address": chosen["address"], "office_name": chosen["office_name"],
-            "phone": chosen["phone"], "location_source": "NH_OFFICIAL_NHINFO",
+            "phone": chosen["phone"], "location_source": "NH_OFFICIAL_NHINFO",\n            "sector_cd": targets[0].get("sector_cd"), "sector_nm": targets[0].get("sector_nm"),\n            "region_name": targets[0].get("region_name"), "city_name": targets[0].get("city_name"),
         })
 
     fields = ["finance_cd", "finance_nm", "address", "office_name", "phone", "location_source"]
@@ -210,7 +210,7 @@ def main():
         raise RuntimeError("IMPORT_TOKEN이 없어 D1 반영을 중단합니다.")
     # Import only address fields for blank-address institutions; observations are untouched.
     payload = {"institutions": [
-        {"finance_cd": x["finance_cd"], "finance_nm": x["finance_nm"], "address": x["address"]}
+        {"finance_cd": x["finance_cd"], "finance_nm": x["finance_nm"], "address": x["address"],\n         "sector_cd": x.get("sector_cd"), "sector_nm": x.get("sector_nm"),\n         "region_name": x.get("region_name"), "city_name": x.get("city_name")}
         for x in accepted
     ], "observations": []}
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
