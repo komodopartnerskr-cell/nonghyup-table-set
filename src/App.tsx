@@ -570,49 +570,118 @@ export default function App() {
 
   const mergerCandidates = useMemo(() => {
     if (!data) return [];
-    const groups=new Map<string,DashboardRow[]>();
-    for(const row of data.institutions){
-      const city=(row.city_name||"").trim(), reg=normalizeRegion(row.region_name,row.city_name);
-      if(!city||!reg) continue;
-      const key=reg+"|"+city;
-      const group=groups.get(key)||[]; group.push(row); groups.set(key,group);
+    const groups = new Map<string, DashboardRow[]>();
+    for (const row of data.institutions) {
+      const city = (row.city_name || "").trim();
+      const reg = normalizeRegion(row.region_name, row.city_name);
+      if (!city || !reg) continue;
+      const key = reg + "|" + city;
+      const group = groups.get(key) || [];
+      group.push(row);
+      groups.set(key, group);
     }
-    const pairs:{a:DashboardRow;b:DashboardRow;score:number;city:string;region:string;assets:number;ni:number;manual?:boolean;reasons:string[];populationChange:number|null;farmChange:number|null;avgNpl:number|null}[]=[];
-    for(const [key,rows] of groups){
-      if(rows.length<2) continue;
-      const [reg,...cityParts]=key.split("|"), city=cityParts.join("|");
-      const regional=regionalChange.find(x=>x.name===reg);
-      const populationChange=regional?.populationChange ?? null;
-      const farmChange=regional?.farmChange ?? null;
-      for(let i=0;i<rows.length;i++) for(let j=i+1;j<rows.length;j++){
-        const a=rows[i],b=rows[j],aa=valueOf(a,"SQ003:A")??0,ba=valueOf(b,"SQ003:A")??0;
-        if(aa<=0||ba<=0) continue;
-        const niA=valueOf(a,"SQ005:A")??0,niB=valueOf(b,"SQ005:A")??0;
-        const nplA=valueOf(a,"SQ007:C"),nplB=valueOf(b,"SQ007:C");
-        const roaA=valueOf(a,"SQ008:C"),roaB=valueOf(b,"SQ008:C");
-        const nplValues=[nplA,nplB].filter((v):v is number=>v!=null);
-        const avgNpl=nplValues.length?nplValues.reduce((x,y)=>x+y,0)/nplValues.length:null;
-        const sizeSimilarity=Math.min(aa,ba)/Math.max(aa,ba);
-        const reasons:string[]=[`동일 시·군 내 위치: ${reg} ${city}`];
-        let score=30;
-        if(populationChange!=null){const pts=populationChange<=-10?15:populationChange<0?10:3;score+=pts;if(populationChange<0)reasons.push(`권역 인구 ${fmtPercent(populationChange,1)} 감소`);}
-        if(farmChange!=null){const pts=farmChange<=-10?10:farmChange<0?7:2;score+=pts;if(farmChange<0)reasons.push(`권역 농가 ${fmtPercent(farmChange,1)} 감소`);}
-        const agingRows=regionalContext.filter(x=>x.metric_key==="aging_index"&&x.year===2025&&String(x.adm_cd).slice(0,2)===Object.entries({"서울":"11","부산":"21","대구":"22","인천":"23","광주":"24","대전":"25","울산":"26","세종":"29","경기":"31","강원":"32","충북":"33","충남":"34","전북":"35","전남":"36","경북":"37","경남":"38","제주":"39"}).find(([name])=>name===reg)?.[1]);
-        const aging=agingRows.length?agingRows.reduce((x,y)=>x+y.metric_value,0)/agingRows.length:null;
-        if(aging!=null&&aging>=150){score+=8;reasons.push(`권역 고령화지수 ${aging.toFixed(1)}로 고령화 부담`);}
-        const weak=(niA<0?1:0)+(niB<0?1:0)+(roaA!=null&&roaA<0?1:0)+(roaB!=null&&roaB<0?1:0);
-        score+=Math.min(15,weak*4);
-        if(weak) reasons.push(`수익성 점검 필요: ${a.finance_nm} 순이익 ${fmtKrw(niA)}, ${b.finance_nm} 순이익 ${fmtKrw(niB)}`);
-        if(avgNpl!=null&&avgNpl>=3){score+=Math.min(12,(avgNpl-2)*3);reasons.push(`양 조합 평균 NPL ${fmtPercent(avgNpl,2)}로 건전성 부담`);}
-        score+=Math.round(sizeSimilarity*10);
-        reasons.push(`자산 규모 ${fmtKrw(aa)} + ${fmtKrw(ba)}; 규모 유사도 ${fmtPercent(sizeSimilarity*100,1)}`);
-        pairs.push({a,b,score:Math.min(100,Math.round(score)),city,region:reg,assets:aa+ba,ni:niA+niB,reasons,populationChange,farmChange,avgNpl});
+
+    const pairs: {
+      a: DashboardRow; b: DashboardRow; score: number; city: string; region: string;
+      assets: number; ni: number; reasons: string[]; populationChange: number | null;
+      farmChange: number | null; avgNpl: number | null;
+    }[] = [];
+
+    for (const [key, rows] of groups) {
+      if (rows.length < 2) continue;
+      const [reg, ...cityParts] = key.split("|");
+      const city = cityParts.join("|");
+      const regional = regionalChange.find(x => x.name === reg);
+      const populationChange = regional?.populationChange ?? null;
+      const farmChange = regional?.farmChange ?? null;
+
+      for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) {
+        const left = rows[i], right = rows[j];
+        const leftAssets = valueOf(left, "SQ003:A") ?? 0;
+        const rightAssets = valueOf(right, "SQ003:A") ?? 0;
+        if (leftAssets <= 0 || rightAssets <= 0) continue;
+
+        const leftNi = valueOf(left, "SQ005:A");
+        const rightNi = valueOf(right, "SQ005:A");
+        const leftNpl = valueOf(left, "SQ007:C");
+        const rightNpl = valueOf(right, "SQ007:C");
+        const leftRoa = valueOf(left, "SQ008:C");
+        const rightRoa = valueOf(right, "SQ008:C");
+
+        // 건전 조합은 핵심 수익성·건전성 지표가 확인되고 모두 양호한 경우로 한정.
+        const isHealthy = (ni: number | null, npl: number | null, roa: number | null) =>
+          ni != null && npl != null && roa != null && ni >= 0 && npl < 3 && roa >= 0;
+        // 지원 필요 조합은 적자·음(-)의 ROA·높은 NPL 중 하나 이상이 확인된 경우.
+        const needsSupport = (ni: number | null, npl: number | null, roa: number | null) =>
+          (ni != null && ni < 0) || (npl != null && npl >= 3) || (roa != null && roa < 0);
+
+        const leftHealthy = isHealthy(leftNi, leftNpl, leftRoa);
+        const rightHealthy = isHealthy(rightNi, rightNpl, rightRoa);
+        const leftNeedsSupport = needsSupport(leftNi, leftNpl, leftRoa);
+        const rightNeedsSupport = needsSupport(rightNi, rightNpl, rightRoa);
+
+        // 건전-건전 또는 취약-취약 조합은 추천하지 않음.
+        if (!((leftHealthy && rightNeedsSupport) || (rightHealthy && leftNeedsSupport))) continue;
+
+        const healthy = leftHealthy ? left : right;
+        const weak = leftHealthy ? right : left;
+        const healthyNi = leftHealthy ? leftNi! : rightNi!;
+        const healthyNpl = leftHealthy ? leftNpl! : rightNpl!;
+        const healthyRoa = leftHealthy ? leftRoa! : rightRoa!;
+        const weakNi = leftHealthy ? rightNi : leftNi;
+        const weakNpl = leftHealthy ? rightNpl : leftNpl;
+        const weakRoa = leftHealthy ? rightRoa : leftRoa;
+
+        const sizeSimilarity = Math.min(leftAssets, rightAssets) / Math.max(leftAssets, rightAssets);
+        const nplValues = [leftNpl, rightNpl].filter((v): v is number => v != null);
+        const avgNpl = nplValues.length ? nplValues.reduce((x, y) => x + y, 0) / nplValues.length : null;
+
+        let score = 35; // 동일 시·군 생활권
+        const reasons = [
+          `동일 시·군 생활권: ${reg} ${city}`,
+          `경영 여력이 있는 ${healthy.finance_nm}과 개선 필요성이 확인된 ${weak.finance_nm}의 상호 보완 구조`,
+          `건전 조합 지표 — 순이익 ${fmtKrw(healthyNi)}, ROA ${fmtPercent(healthyRoa, 2)}, NPL ${fmtPercent(healthyNpl, 2)}`,
+        ];
+
+        score += 30; // 건전-취약 상호보완 구조
+        let weaknessCount = 0;
+        if (weakNi != null && weakNi < 0) {
+          weaknessCount++;
+          reasons.push(`${weak.finance_nm} 당기순손실 ${fmtKrw(weakNi)}: 수익구조 개선 필요`);
+        }
+        if (weakRoa != null && weakRoa < 0) {
+          weaknessCount++;
+          reasons.push(`${weak.finance_nm} ROA ${fmtPercent(weakRoa, 2)}: 자산 운용 수익성 개선 필요`);
+        }
+        if (weakNpl != null && weakNpl >= 3) {
+          weaknessCount++;
+          reasons.push(`${weak.finance_nm} NPL ${fmtPercent(weakNpl, 2)}: 여신 건전성 관리 필요`);
+        }
+        score += Math.min(15, weaknessCount * 5);
+
+        if (populationChange != null && populationChange < 0) {
+          score += populationChange <= -10 ? 8 : 5;
+          reasons.push(`권역 인구 ${fmtPercent(populationChange, 1)} 감소로 영업기반 공동 대응 필요`);
+        }
+        if (farmChange != null && farmChange < 0) {
+          score += farmChange <= -10 ? 7 : 4;
+          reasons.push(`권역 농가 ${fmtPercent(farmChange, 1)} 감소로 조합원 기반 보완 필요`);
+        }
+
+        score += Math.round(sizeSimilarity * 5);
+        reasons.push(`통합 대상 자산 ${fmtKrw(leftAssets)} + ${fmtKrw(rightAssets)}; 자산 규모 유사도 ${fmtPercent(sizeSimilarity * 100, 1)}`);
+        reasons.push("합병 전제 검토사항: 건전 조합의 자본·유동성 부담, 부실자산 처리 및 추가 충당금, 조합원·사업장 통합 비용을 별도 실사해야 함");
+
+        pairs.push({
+          a: healthy, b: weak, score: Math.min(100, Math.round(score)), city, region: reg,
+          assets: leftAssets + rightAssets, ni: (leftNi ?? 0) + (rightNi ?? 0),
+          reasons, populationChange, farmChange, avgNpl,
+        });
       }
     }
-    const automatic=pairs.sort((a,b)=>b.score-a.score).slice(0,20);
-    return automatic;
 
-  },[data,manualMergerPairs,regionalChange,regionalContext]);
+    return pairs.sort((a, b) => b.score - a.score).slice(0, 20);
+  }, [data, regionalChange, regionalContext]);
 
   const defaultSimulatorLeft = mergerCandidates[0]?.a.finance_cd || data?.institutions[0]?.finance_cd || "";
   const simulatorLeft = mergerLeft || defaultSimulatorLeft;
