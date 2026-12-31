@@ -32,7 +32,7 @@ interface Observation {
 }
 
 const NO_CACHE = { "Cache-Control": "no-store" };
-const CACHE_TTL = 3600; // 대시보드 1시간 캐시
+const CACHE_TTL = 300; // 대시보드 5분 캐시
 
 // ── Cloudflare Cache API 헬퍼 ────────────────
 async function cachedJson(
@@ -352,7 +352,7 @@ async function handleDbUncached(
 async function handleDb(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const kind = url.searchParams.get("kind") || "institutions";
-  const ttl = kind === "regionalIndicators" ? 21600 : kind === "observations" ? 300 : 3600;
+  const ttl = kind === "regionalIndicators" ? 21600 : 300;
   return cachedJson(request, ctx, ttl, () => handleDbUncached(request, env));
 }
 
