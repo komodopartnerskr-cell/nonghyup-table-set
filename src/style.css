@@ -5861,3 +5861,73 @@ button { -webkit-tap-highlight-color:transparent; }
     font-size:11px!important;
   }
 }
+
+
+/* NH INSIGHT directory: simplified cinema-style selector */
+.cinema-region-grid {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:8px;
+}
+.cinema-region-tile {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:5px;
+  min-width:0;
+  min-height:78px;
+  padding:12px 13px;
+  border:1px solid #e3ebe5;
+  border-radius:9px;
+  background:#fff;
+  color:#294336;
+  text-align:left;
+  cursor:pointer;
+  transition:border-color .15s ease,background .15s ease;
+}
+.cinema-region-tile:hover {border-color:#a9cbb5;background:#f8fbf9}
+.cinema-region-tile.selected {border-color:#398363;background:#edf6f0}
+.cinema-tile-kicker {color:#8a9a90;font-size:9px;font-weight:700;letter-spacing:.08em}
+.cinema-region-tile strong {font-size:15px;font-weight:750;line-height:1.2}
+.cinema-region-tile small {color:#7b8b81;font-size:10px}
+.cinema-region-tile.selected .cinema-tile-kicker,
+.cinema-region-tile.selected strong {color:#176b50}
+.cinema-city-section {display:flex;flex-direction:column;gap:10px;padding-top:2px}
+.cinema-section-title {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cinema-section-title strong {color:#344b3d;font-size:13px}
+.cinema-section-title span {color:#89968e;font-size:10px}
+.cinema-city-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.cinema-city-tile {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  min-width:0;min-height:40px;padding:8px 10px;
+  border:1px solid #e5ece7;border-radius:7px;background:#fff;
+  color:#42564a;font-size:11px;font-weight:650;text-align:left;cursor:pointer;
+}
+.cinema-city-tile small {flex:0 0 auto;color:#89968e;font-size:9px;font-weight:500}
+.cinema-city-tile:hover {border-color:#a9cbb5;background:#f8fbf9}
+.cinema-city-tile.selected {border-color:#398363;background:#edf6f0;color:#176b50}
+.cinema-city-tile.selected small {color:#398363}
+@media(max-width:900px) {
+  .cinema-region-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cinema-city-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:640px) {
+  .directory-explorer {gap:14px;padding:13px!important}
+  .directory-explorer-head {align-items:flex-start;gap:8px}
+  .directory-explorer-head h2 {font-size:18px}
+  .directory-explorer-head p {max-width:250px;font-size:11px;line-height:1.45}
+  .directory-total-count {padding:6px 8px}
+  .directory-total-count strong {font-size:17px}
+  .cinema-region-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .cinema-region-tile {min-height:65px;padding:9px;gap:4px}
+  .cinema-region-tile strong {font-size:13px}
+  .cinema-region-tile small {font-size:9px}
+  .cinema-city-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .cinema-city-tile {min-height:37px;padding:7px 8px}
+  .cinema-section-title {align-items:flex-start;flex-direction:column;gap:2px}
+  .directory-filter-bar {grid-template-columns:1fr 1fr;gap:8px;padding:10px}
+  .directory-search-field {grid-column:1/-1}
+  .directory-list-heading {align-items:flex-start;flex-direction:column;gap:3px}
+  .directory-institution-grid {grid-template-columns:minmax(0,1fr)}
+}
