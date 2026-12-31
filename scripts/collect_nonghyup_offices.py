@@ -89,7 +89,7 @@ def extract_rows(html: str):
         if not address:
             continue
         # Category and branch name are usually adjacent columns. Keep only Nonghyup/co-op rows.
-        if not re.search(r"농.?축협|농협", joined):
+        if not re.search(r"농\s*[ㆍ·⋅]?\s*축협|농축협|지역농협|지역축협", joined):
             continue
         name = ""
         for c in cells:
