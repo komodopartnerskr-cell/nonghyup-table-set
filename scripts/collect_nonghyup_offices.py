@@ -182,6 +182,7 @@ def main():
         try:
             html = first_html if page_no == 1 else get(START_URL, {
                 "pageIndex": str(page_no),
+                "checkCcwnm": "",
                 "indexRegion": "entire",
                 "searchCcwnm": "",
                 "searchWrd": "",
@@ -193,11 +194,12 @@ def main():
 
         rows = extract_rows(html)
         fingerprint = tuple((x["office_name"], x["address"]) for x in rows)
-        if page_no > 1 and fingerprint in page_fingerprints:
+        if rows and page_no > 1 and fingerprint in page_fingerprints:
             failed_pages.append({"page": page_no, "error": "이전 페이지와 동일한 데이터 반환"})
             print(f"[ERROR] {page_no}페이지가 앞 페이지와 동일하여 중단")
             break
-        page_fingerprints.add(fingerprint)
+        if rows:
+            page_fingerprints.add(fingerprint)
         for row in rows:
             key = (norm_name(row["office_name"]), row["address"])
             records[key] = row
@@ -206,7 +208,7 @@ def main():
 
     (OUT_DIR / "collection_diagnostics.json").write_text(json.dumps({
         "expected_pages": last_page,
-        "completed_pages": len(page_fingerprints),
+        "completed_pages": last_page - len(failed_pages),
         "unique_rows": len(records),
         "failed_pages": failed_pages,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
