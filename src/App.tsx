@@ -1578,7 +1578,7 @@ export default function App() {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <table className="table">
+            <table className="table kpi-modal-table">
               <thead><tr><th>권역</th><th className="num">수치</th></tr></thead>
               <tbody>
                 {kpiModalMeta[kpiModal].rows.map((r) => (
