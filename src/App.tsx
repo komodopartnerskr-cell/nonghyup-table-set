@@ -593,30 +593,25 @@ export default function App() {
         const nplValues=[nplA,nplB].filter((v):v is number=>v!=null);
         const avgNpl=nplValues.length?nplValues.reduce((x,y)=>x+y,0)/nplValues.length:null;
         const sizeSimilarity=Math.min(aa,ba)/Math.max(aa,ba);
-        const reasons:string[]=["동일 시·군 본점 주소 기준"];
+        const reasons:string[]=[`동일 시·군 내 위치: ${reg} ${city}`];
         let score=30;
-        if(populationChange!=null){const pts=populationChange<=-10?15:populationChange<0?10:3;score+=pts;if(populationChange<0)reasons.push("지역 인구 감소");}
-        if(farmChange!=null){const pts=farmChange<=-10?10:farmChange<0?7:2;score+=pts;if(farmChange<0)reasons.push("농가 기반 축소");}
+        if(populationChange!=null){const pts=populationChange<=-10?15:populationChange<0?10:3;score+=pts;if(populationChange<0)reasons.push(`권역 인구 ${fmtPercent(populationChange,1)} 감소`);}
+        if(farmChange!=null){const pts=farmChange<=-10?10:farmChange<0?7:2;score+=pts;if(farmChange<0)reasons.push(`권역 농가 ${fmtPercent(farmChange,1)} 감소`);}
         const agingRows=regionalContext.filter(x=>x.metric_key==="aging_index"&&x.year===2025&&String(x.adm_cd).slice(0,2)===Object.entries({"서울":"11","부산":"21","대구":"22","인천":"23","광주":"24","대전":"25","울산":"26","세종":"29","경기":"31","강원":"32","충북":"33","충남":"34","전북":"35","전남":"36","경북":"37","경남":"38","제주":"39"}).find(([name])=>name===reg)?.[1]);
         const aging=agingRows.length?agingRows.reduce((x,y)=>x+y.metric_value,0)/agingRows.length:null;
-        if(aging!=null&&aging>=150){score+=8;reasons.push("고령화 심화 권역");}
+        if(aging!=null&&aging>=150){score+=8;reasons.push(`권역 고령화지수 ${aging.toFixed(1)}로 고령화 부담`);}
         const weak=(niA<0?1:0)+(niB<0?1:0)+(roaA!=null&&roaA<0?1:0)+(roaB!=null&&roaB<0?1:0);
         score+=Math.min(15,weak*4);
-        if(weak) reasons.push("수익성·손익 개선 필요");
-        if(avgNpl!=null&&avgNpl>=3){score+=Math.min(12,(avgNpl-2)*3);reasons.push("NPL 부담 확인 필요");}
+        if(weak) reasons.push(`수익성 점검 필요: ${a.finance_nm} 순이익 ${fmtKrw(niA)}, ${b.finance_nm} 순이익 ${fmtKrw(niB)}`);
+        if(avgNpl!=null&&avgNpl>=3){score+=Math.min(12,(avgNpl-2)*3);reasons.push(`양 조합 평균 NPL ${fmtPercent(avgNpl,2)}로 건전성 부담`);}
         score+=Math.round(sizeSimilarity*10);
+        reasons.push(`자산 규모 ${fmtKrw(aa)} + ${fmtKrw(ba)}; 규모 유사도 ${fmtPercent(sizeSimilarity*100,1)}`);
         pairs.push({a,b,score:Math.min(100,Math.round(score)),city,region:reg,assets:aa+ba,ni:niA+niB,reasons,populationChange,farmChange,avgNpl});
       }
     }
     const automatic=pairs.sort((a,b)=>b.score-a.score).slice(0,20);
-    const manual=manualMergerPairs.map(([aCd,bCd])=>{
-      const a=data.institutions.find(r=>r.finance_cd===aCd),b=data.institutions.find(r=>r.finance_cd===bCd);
-      if(!a||!b)return null;
-      const aa=valueOf(a,"SQ003:A")??0,ba=valueOf(b,"SQ003:A")??0;
-      return {a,b,score:0,city:a.city_name||b.city_name||"지역 미상",region:normalizeRegion(a.region_name,a.city_name)||normalizeRegion(b.region_name,b.city_name)||"권역 미상",assets:aa+ba,ni:(valueOf(a,"SQ005:A")??0)+(valueOf(b,"SQ005:A")??0),manual:true,reasons:["사용자 직접 등록"],populationChange:null,farmChange:null,avgNpl:null};
-    }).filter((p):p is NonNullable<typeof p>=>p!==null);
-    const manualKeys=new Set(manual.map(p=>[p.a.finance_cd,p.b.finance_cd].sort().join("|")));
-    return [...manual,...automatic.filter(p=>!manualKeys.has([p.a.finance_cd,p.b.finance_cd].sort().join("|")))];
+    return automatic;
+
   },[data,manualMergerPairs,regionalChange,regionalContext]);
 
   const defaultSimulatorLeft = mergerCandidates[0]?.a.finance_cd || data?.institutions[0]?.finance_cd || "";
@@ -1334,9 +1329,9 @@ export default function App() {
                   <div className="insight-kpi"><span>적자 포함 후보</span><strong>{fmtNumber(mergerCandidates.filter((p)=>(valueOf(p.a,"SQ005:A")??0)<0||(valueOf(p.b,"SQ005:A")??0)<0).length)}쌍</strong><small>한 곳 이상 적자</small></div>
                   <div className="insight-kpi"><span>추천 기준</span><strong>인구·재무 복합</strong><small>생활권·인구·농가·건전성</small></div>
                 </section>
-                <section className="panel"><div className="panel-head"><div><h2>합병 후보 페어</h2><p>후보를 선택하면 두 조합의 재무 비교와 가상 합병 결과를 확인할 수 있습니다.</p></div></div>
-                  <div className="candidate-grid">{mergerCandidates.map((p,i)=><div className="candidate-card" key={p.a.finance_cd+"-"+p.b.finance_cd}><div className="candidate-top"><span>{p.manual ? "직접 추가 후보" : `추천 ${i+1}`}</span><strong>{p.manual ? "수동 등록" : `${p.score}점 / 100점`}</strong></div><div className="candidate-pair"><button onClick={()=>openDetail(p.a.finance_cd)}>{p.a.finance_nm}</button><span>+</span><button onClick={()=>openDetail(p.b.finance_cd)}>{p.b.finance_nm}</button></div><div className="candidate-meta">{p.region} · {p.city} · 합산 자산 {fmtKrw(p.assets)} · 순이익 {fmtKrw(p.ni)}</div><div className="candidate-meta">본점 주소 · {p.a.address || "주소 미수집"} ↔ {p.b.address || "주소 미수집"}</div><div className="candidate-reasons">{p.reasons.map(reason=><span key={reason}>{reason}</span>)}</div><div className="candidate-demographics"><span>인구 증감 <b>{p.populationChange==null?"자료 없음":fmtPercent(p.populationChange,1)}</b></span><span>농가 증감 <b>{p.farmChange==null?"자료 없음":fmtPercent(p.farmChange,1)}</b></span><span>평균 NPL <b>{fmtPercent(p.avgNpl,2)}</b></span></div><button className="btn btn-primary candidate-action" onClick={()=>{setMergerLeft(p.a.finance_cd);setMergerRight(p.b.finance_cd);document.getElementById("merger-simulator")?.scrollIntoView({behavior:"smooth",block:"start"});}}>이 조합으로 시뮬레이션 <span>↓</span></button></div>)}
-                  {mergerCandidates.length===0&&<div className="empty">현재 데이터에서 비교 가능한 후보 쌍을 찾지 못했습니다. 아래 시뮬레이터에서 농협을 직접 선택할 수 있습니다.</div>}</div>
+                <section className="panel"><div className="panel-head"><div><h2>AI 추천 합병 후보 페어</h2><p>추천 순위와 점수, 데이터에서 확인된 추천 근거를 제공합니다. 후보 페어 자체는 선택할 수 없으며, 개별 조합 상세정보는 조합 목록에서 확인할 수 있습니다.</p></div></div>
+                  <div className="candidate-grid">{mergerCandidates.map((p,i)=><div className="candidate-card" key={p.a.finance_cd+"-"+p.b.finance_cd}><div className="candidate-top"><span>AI 추천 {i+1}순위</span><strong>{p.score}점 / 100점</strong></div><div className="candidate-pair candidate-pair-static"><span>{p.a.finance_nm}</span><b>+</b><span>{p.b.finance_nm}</span></div><div className="candidate-meta">{p.region} · {p.city} · 합산 자산 {fmtKrw(p.assets)} · 순이익 {fmtKrw(p.ni)}</div><div className="candidate-meta">본점 주소 · {p.a.address || "주소 미수집"} ↔ {p.b.address || "주소 미수집"}</div><div className="candidate-recommendation"><strong>추천 이유</strong><ul>{p.reasons.map((reason,ri)=><li key={ri}>{reason}</li>)}</ul></div><div className="candidate-demographics"><span>인구 증감 <b>{p.populationChange==null?"자료 없음":fmtPercent(p.populationChange,1)}</b></span><span>농가 증감 <b>{p.farmChange==null?"자료 없음":fmtPercent(p.farmChange,1)}</b></span><span>평균 NPL <b>{fmtPercent(p.avgNpl,2)}</b></span></div></div>)}
+                  {mergerCandidates.length===0&&<div className="empty">현재 데이터에서 비교 가능한 추천 후보 페어가 없습니다.</div>}</div>
                 </section>
                 <section className="panel merger-simulator-panel" id="merger-simulator">
                   <div className="panel-head"><div><span className="eyebrow-dark">CUSTOM MERGER SCENARIO</span><h2>원하는 농협으로 합병 시뮬레이터</h2><p>추천 여부와 관계없이 전국 농협을 직접 선택해 통합 후 재무구조와 시너지 가정을 분석합니다.</p></div></div>
