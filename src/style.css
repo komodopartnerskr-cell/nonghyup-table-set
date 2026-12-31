@@ -5176,3 +5176,37 @@ button { -webkit-tap-highlight-color:transparent; }
   .top-regions { grid-template-columns: minmax(0, 1fr) !important; }
   .top-regions-title { grid-column: auto !important; }
 }
+
+
+/* Institution detail identity and ratio cards */
+.detail-institution-meta {
+  margin: 2px 0 16px;
+  padding: 15px 17px;
+  border: 1px solid #DCE7F1;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #F5FAFF 0%, #F5FBF8 100%);
+  color: #526477;
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.detail-institution-name {
+  margin-bottom: 3px;
+  color: #102A43;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.detail-institution-code {
+  margin-top: 5px;
+  color: #8292A5;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.detail-ratio-kpis {
+  margin-top: 10px;
+}
+@media (max-width: 640px) {
+  .detail-institution-meta { padding: 13px 14px; }
+  .detail-institution-name { font-size: 16px; }
+}
