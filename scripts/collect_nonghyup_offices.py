@@ -20,7 +20,10 @@ from pathlib import Path
 from html.parser import HTMLParser
 
 BASE = "https://www.nonghyup.com"
-START_URL = BASE + "/introduce/organization/nhInfo.do"
+START_URLS = [
+    "https://www.nonghyup.com/introduce/organization/nhInfo.do",
+    "https://nonghyup.com/introduce/organization/nhInfo.do",
+]
 API = os.getenv("API_BASE_URL", "https://nonghyup-table-set.komodopartnerskr.workers.dev").rstrip("/")
 TOKEN = os.getenv("IMPORT_TOKEN", "")
 ARTIFACT_DIR = Path("artifacts")
@@ -43,11 +46,19 @@ def norm_name(s: str) -> str:
     return re.sub(r"[^0-9A-Za-z가-힣]", "", s)
 
 def get(url: str) -> str:
-    req = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=40) as r:
-        raw = r.read()
-        charset = r.headers.get_content_charset() or "utf-8"
-    return raw.decode(charset, errors="replace")
+    last_error = None
+    for attempt in range(1, 5):
+        try:
+            req = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=40) as r:
+                raw = r.read()
+                charset = r.headers.get_content_charset() or "utf-8"
+            return raw.decode(charset, errors="replace")
+        except Exception as e:
+            last_error = e
+            print(f"[RETRY] 페이지 요청 {attempt}/4 실패: {url} / {e}")
+            time.sleep(attempt * 2)
+    raise RuntimeError(f"공식 사이트 접속 실패: {url} / {last_error}")
 
 class TableParser(HTMLParser):
     def __init__(self):
@@ -104,7 +115,7 @@ def discover_next_urls(html: str, current: str):
     for href in re.findall(r'''href\s*=\s*["']([^"']+)["']''', html, re.I):
         if "list_branch.jsp" in href or re.search(r"(page|pageNo|currentPage)", href, re.I):
             u = urllib.parse.urljoin(current, href)
-            if urllib.parse.urlparse(u).netloc == urllib.parse.urlparse(BASE).netloc:
+            if urllib.parse.urlparse(u).netloc in {"www.nonghyup.com", "nonghyup.com"}:
                 urls.add(u)
     for js in re.findall(r'''(?:location\.href|location)\s*=\s*["']([^"']+)["']''', html, re.I):
         u = urllib.parse.urljoin(current, js)
@@ -136,7 +147,7 @@ def load_institutions():
 def main():
     by_name = load_institutions()
     print(f"[INFO] D1 기관명 {len(by_name)}개 로드")
-    queue = deque([START_URL])
+    queue = deque(START_URLS)
     seen_urls, records = set(), {}
     while queue and len(seen_urls) < 80:
         url = queue.popleft()
