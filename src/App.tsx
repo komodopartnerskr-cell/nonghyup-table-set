@@ -143,10 +143,30 @@ const VALID_REGIONS = [
 function normalizeRegion(raw?: string | null, cityRaw?: string | null): string | null {
   if ((raw ?? "").includes("[폐]") || (raw ?? "").includes("지점")) return null;
   const city = (cityRaw ?? "").replace(/\s/g, "");
-  // 세종은 일부 데이터에서 충남 권역으로 묶이거나 시·군명에만 기록되는 경우가 있어 별도 보정
-  if (/세종|조치원/.test(city) || /세종/.test(raw ?? "")) return "세종";
+  // 세종시 편입 전 연기군·조치원읍 표기도 세종으로 통일
+  if (/세종|조치원|연기군/.test(city) || /세종/.test(raw ?? "")) return "세종";
   if (!raw) return null;
   return VALID_REGIONS.find((r) => raw.includes(r)) ?? null;
+}
+
+function addressRegion(address?: string | null): string | null {
+  const a = (address ?? "").trim();
+  const prefixes: Array<[RegExp, string]> = [
+    [/^서울특별시/, "서울"], [/^부산광역시/, "부산"], [/^대구광역시/, "대구"],
+    [/^인천광역시/, "인천"], [/^광주광역시/, "광주"], [/^대전광역시/, "대전"],
+    [/^울산광역시/, "울산"], [/^세종특별자치시/, "세종"], [/^경기도/, "경기"],
+    [/^강원(?:특별자치도|도)/, "강원"], [/^충청북도/, "충북"], [/^충청남도/, "충남"],
+    [/^전북(?:특별자치도|도)/, "전북"], [/^전라남도/, "전남"], [/^경상북도/, "경북"],
+    [/^경상남도/, "경남"], [/^제주(?:특별자치도|도)/, "제주"],
+  ];
+  return prefixes.find(([pattern]) => pattern.test(a))?.[1] ?? null;
+}
+
+function addressLocality(address?: string | null): string {
+  const parts = (address ?? "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "";
+  if (parts[0].includes("세종")) return "세종";
+  return parts.slice(1).find((part) => /(?:시|군|구)$/.test(part)) ?? parts[0];
 }
 
 const KOREA_TILES: { code: string; r: number; c: number }[] = [
@@ -219,21 +239,36 @@ export default function App() {
           if (Date.now() - parsed.ts < CACHE_TTL_MS && parsed.data?.institutions) {
             setData(parsed.data);
             setCachedAt(parsed.ts);
-            setLoading(false);
-            return;
           }
         }
       } catch {}
     }
     setLoading(true);
     try {
-      const r = await fetch("/api/dashboard");
-      const j = (await r.json()) as DashboardResponse;
-      if (r.ok && j.institutions) {
+      const [dashboardResponse, directoryResponse] = await Promise.all([
+        fetch("/api/dashboard", { cache: "no-store" }),
+        fetch("/api/db?kind=institutions&limit=10000", { cache: "no-store" }),
+      ]);
+      const j = (await dashboardResponse.json()) as DashboardResponse;
+      const directoryJson = directoryResponse.ok ? await directoryResponse.json() : { data: [] };
+      const directory = new Map<string, { address?: string; region_name?: string; city_name?: string }>(
+        (directoryJson.data ?? []).map((row: any) => [row.finance_cd, row])
+      );
+      if (dashboardResponse.ok && j.institutions) {
+        const enriched: DashboardResponse = {
+          ...j,
+          institutions: j.institutions.map((row) => {
+            const meta = directory.get(row.finance_cd);
+            const address = meta?.address ?? "";
+            const region_name = addressRegion(address) ?? row.region_name ?? meta?.region_name ?? "";
+            const city_name = addressLocality(address) || row.city_name || meta?.city_name || "";
+            return { ...row, address, region_name, city_name };
+          }),
+        };
         const now = Date.now();
-        setData(j);
+        setData(enriched);
         setCachedAt(now);
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: now, data: j })); } catch {}
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: now, data: enriched })); } catch {}
       } else {
         setError(JSON.stringify(j));
       }
